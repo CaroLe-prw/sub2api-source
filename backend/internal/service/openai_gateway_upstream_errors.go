@@ -576,6 +576,10 @@ func openAIAPIKeyQuotaReset(account *Account, status int, body []byte) (time.Tim
 	if e.Get("type").String() != "usage_limit_reached" && e.Get("code").String() != "usage_limit_reached" {
 		return time.Time{}, false
 	}
+	return openAIUsageLimitReset(e)
+}
+
+func openAIUsageLimitReset(e gjson.Result) (time.Time, bool) {
 	now := time.Now().Unix()
 	const maxUnix = 253402300799 // Last second of year 9999.
 	for _, field := range []string{"resets_at", "resets_in_seconds"} {
@@ -605,13 +609,12 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 	retryableOnSameAccount bool,
 	retryableOnSameAccountIfNoOtherAccountValues ...bool,
 ) *UpstreamFailoverError {
-	if account != nil && account.IsSIWCEnabled() && statusCode == http.StatusTooManyRequests && IsOpenAISubscriptionQuotaError(responseBody) {
-		// Subscription Sharing quota exhaustion belongs to this SIWC account.
-		// Do not retry it in place or apply OAuth 429 affinity retries. Move
-		// directly to the next account while preserving the provider's 429.
+	if account.IsSIWCEnabled() && IsOpenAISubscriptionQuotaError(responseBody) {
+		// A Subscription Sharing quota failure ends this request, including
+		// the generic one-shot retry normally allowed before switching.
 		return &UpstreamFailoverError{
-			StatusCode: statusCode, ResponseHeaders: responseHeaders.Clone(), ResponseBody: responseBody,
-			ExplicitUpstreamResponse: true, Scope: GatewayFailureScopeAccount, NextAccountAction: NextAccountRetry,
+			StatusCode: http.StatusTooManyRequests, ResponseHeaders: responseHeaders.Clone(), ResponseBody: responseBody,
+			ExplicitUpstreamResponse: true, Scope: GatewayFailureScopeAccount, NextAccountAction: NextAccountStop,
 			ClientStatusCode: http.StatusTooManyRequests,
 			ClientMessage:    "当前账号额度已用完，请等待额度恢复后重试。",
 		}

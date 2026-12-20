@@ -110,3 +110,24 @@ func TestAudioInputWithOnlySIWCAccountsRejectsLocally(t *testing.T) {
 	require.Equal(t, http.StatusBadRequest, rec.Code, rec.Body.String())
 	require.Equal(t, audioInputUnsupportedCode, gjson.GetBytes(rec.Body.Bytes(), "error.code").String())
 }
+
+func TestSIWCQuotaReturns429WithoutRetry(t *testing.T) {
+	c, rec := newAstraProFailoverContext(t, `{"model":"gpt-6.1-sol","input":"hello","stream":true}`)
+	c.Header("Content-Type", "text/event-stream")
+	failure := &service.UpstreamFailoverError{
+		StatusCode:               http.StatusTooManyRequests,
+		ResponseHeaders:          http.Header{"Retry-After": {"60"}},
+		ResponseBody:             []byte(`{"error":{"message":"The ChatGPT user has reached their Subscription Sharing usage limit. Ask the user to try again after their usage limit resets or use an API key instead."}}`),
+		ExplicitUpstreamResponse: true,
+		Scope:                    service.GatewayFailureScopeAccount,
+		NextAccountAction:        service.NextAccountStop,
+	}
+	_, retry := openAISameAccountRetryLimit(&siwcRoutingAccounts(true)[0], failure)
+	require.False(t, retry)
+	(&OpenAIGatewayHandler{}).handleFailoverExhausted(c, failure, false)
+	require.Equal(t, http.StatusTooManyRequests, rec.Code)
+	require.Contains(t, rec.Header().Get("Content-Type"), "application/json")
+	require.Equal(t, "60", rec.Header().Get("Retry-After"))
+	require.Equal(t, "usage_limit_reached", gjson.GetBytes(rec.Body.Bytes(), "error.code").String())
+	require.Equal(t, "当前账号额度已用完，请等待额度恢复后重试。", gjson.GetBytes(rec.Body.Bytes(), "error.message").String())
+}

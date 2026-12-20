@@ -5149,6 +5149,9 @@ func (h *OpenAIGatewayHandler) handleStreamingAwareErrorWithCode(
 		h.errorResponse(c, status, errType, message)
 		return
 	}
+	// Passthrough can stage SSE headers before the first event. Gin keeps
+	// an existing Content-Type, even when the terminal response is JSON.
+	c.Header("Content-Type", "application/json; charset=utf-8")
 	c.JSON(status, gin.H{"error": gin.H{
 		"type": errType, "code": code, "message": message,
 	}})

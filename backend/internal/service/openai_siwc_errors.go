@@ -13,25 +13,59 @@ import (
 	"github.com/tidwall/gjson"
 )
 
-// IsOpenAISubscriptionQuotaError reads protocol error codes only. A quoted
-// message or input item is never evidence that an account exhausted quota.
+// IsOpenAISubscriptionQuotaError only accepts protocol error fields. In
+// particular, never search echoed input or generated output for the diagnostic.
 func IsOpenAISubscriptionQuotaError(payload []byte) bool {
+	return openAISubscriptionQuotaError(payload).Exists()
+}
+
+func openAISubscriptionQuotaError(payload []byte) gjson.Result {
 	if !gjson.ValidBytes(payload) {
-		return false
+		return gjson.Result{}
 	}
-	const (
-		legacyCode = "subscription_sharing_usage_limit_exceeded"
-		usageCode  = "usage_limit_reached"
-	)
-	for _, path := range []string{"error.code", "error.type", "response.error.code", "response.error.type"} {
-		switch strings.ToLower(strings.TrimSpace(gjson.GetBytes(payload, path).String())) {
-		case legacyCode, usageCode:
-			return true
+	const shortMessage = "The ChatGPT user has reached their Subscription Sharing usage limit."
+	const fullMessage = shortMessage + " Ask the user to try again after their usage limit resets or use an API key instead."
+	matches := func(e gjson.Result) bool {
+		for _, field := range []string{"code", "type"} {
+			switch strings.ToLower(strings.TrimSpace(e.Get(field).String())) {
+			case "subscription_sharing_usage_limit_exceeded", "usage_limit_reached":
+				return true
+			}
+		}
+		message := strings.TrimSpace(e.Get("message").String())
+		return strings.EqualFold(message, shortMessage) || strings.EqualFold(message, fullMessage)
+	}
+	root := gjson.ParseBytes(payload)
+	for _, path := range []string{"error", "response.error"} {
+		if e := root.Get(path); e.IsObject() && matches(e) {
+			return e
 		}
 	}
-	topLevelCode := strings.ToLower(strings.TrimSpace(gjson.GetBytes(payload, "code").String()))
-	return strings.EqualFold(strings.TrimSpace(gjson.GetBytes(payload, "type").String()), "error") &&
-		(topLevelCode == legacyCode || topLevelCode == usageCode)
+	if strings.EqualFold(strings.TrimSpace(root.Get("type").String()), "error") && matches(root) {
+		return root
+	}
+	return gjson.Result{}
+}
+
+func (s *OpenAIGatewayService) siwcQuotaReset(ctx context.Context, account *Account, headers http.Header, body []byte, diagnostic gjson.Result) time.Time {
+	if reset, ok := openAIUsageLimitReset(diagnostic); ok {
+		return reset
+	}
+	if reset := calculateOpenAI429ResetTime(headers); reset != nil && reset.After(time.Now()) {
+		return *reset
+	}
+	if delay, ok := parseUpstreamRetryAfterDelay(headers, body); ok && delay > 0 {
+		return time.Now().Add(delay)
+	}
+	// Confirmed exhaustion must stop scheduling even if generic transient
+	// 429 avoidance is disabled. Never make a missing reset permanent.
+	cooldown := openAIOAuth429FallbackCooldown
+	if s.rateLimitService != nil {
+		if d, enabled := s.rateLimitService.get429FallbackCooldown(ctx, account); enabled {
+			cooldown = d
+		}
+	}
+	return time.Now().Add(cooldown)
 }
 
 const siwcNotEligibleCode = "subscription_sharing_user_not_eligible"

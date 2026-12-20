@@ -105,7 +105,15 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 		scheduleOllamaCloudUsageActivity(s.deferredService, account)
 		scheduleOpenCodeGoUsageActivity(s.deferredService, account)
 	}
-	if reset, exhausted := openAIAPIKeyQuotaReset(account, statusCode, responseBody); exhausted && s != nil {
+	// A confirmed quota limit takes precedence over preserving 429 affinity.
+	reset, exhausted := openAIAPIKeyQuotaReset(account, statusCode, responseBody)
+	if s != nil && account.IsSIWCEnabled() {
+		if diagnostic := openAISubscriptionQuotaError(responseBody); diagnostic.Exists() {
+			reset = s.siwcQuotaReset(ctx, account, headers, responseBody, diagnostic)
+			exhausted = true
+		}
+	}
+	if exhausted && s != nil {
 		// Stop local scheduling before waiting on storage and snapshot propagation.
 		s.BlockAccountScheduling(account, reset, "429")
 		repo := s.accountRepo
@@ -115,7 +123,15 @@ func (s *OpenAIGatewayService) handleOpenAIAccountUpstreamError(ctx context.Cont
 		if repo != nil {
 			stateCtx, cancel := openAIAccountStateContext(ctx)
 			defer cancel()
-			if err := repo.SetRateLimited(stateCtx, account.ID, reset); err != nil {
+			// A concurrent SIWC response without a reset must not replace a
+			// previously observed quota window with the shorter fallback.
+			setLimit := repo.SetRateLimited
+			if extender, ok := repo.(interface {
+				SetRateLimitedIfLater(context.Context, int64, time.Time) error
+			}); ok && account.IsSIWCEnabled() {
+				setLimit = extender.SetRateLimitedIfLater
+			}
+			if err := setLimit(stateCtx, account.ID, reset); err != nil {
 				slog.Warn("rate_limit_set_failed", "account_id", account.ID, "error", err)
 			}
 		}
