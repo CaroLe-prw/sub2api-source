@@ -778,6 +778,7 @@ export default {
         activeQuery: '查询',
         quotaRefreshFailedCached: '刷新失败，当前显示历史额度，不能确认剩余额度。',
         quotaRefreshFailedUnknown: '刷新失败，当前额度未知。',
+        quotaRefreshFailedReason: '原因：{reason}',
         quotaObservedAt: '额度采样时间：',
         quotaObservationUnknown: '未知（历史缓存）',
         estimatedTotalCost: '预计总费用 ${cost}',

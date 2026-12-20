@@ -1765,6 +1765,7 @@ export interface AccountUsageInfo {
   error_code?: string
 
   error?: string            // usage 获取失败时的错误信息
+  error_detail?: string
 }
 
 // OpenAI Codex usage snapshot (from response headers)

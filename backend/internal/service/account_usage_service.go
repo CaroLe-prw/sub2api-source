@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"log"
 	"log/slog"
 	"math/rand/v2"
@@ -23,6 +25,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/tlsfingerprint"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/usagestats"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
+	"github.com/tidwall/gjson"
 	"golang.org/x/sync/errgroup"
 	"golang.org/x/sync/singleflight"
 )
@@ -286,6 +289,8 @@ type UsageInfo struct {
 
 	// 获取 usage 时的错误信息（降级返回，而非 500）
 	Error string `json:"error,omitempty"`
+
+	ErrorDetail string `json:"error_detail,omitempty"`
 }
 
 // ClaudeUsageWindow Anthropic /api/oauth/usage 返回的单个用量窗口
@@ -841,10 +846,21 @@ func (s *AccountUsageService) getOpenAIUsage(ctx context.Context, account *Accou
 				}
 			}
 		} else {
-			if updates, err := s.probeOpenAICodexSnapshot(ctx, account); err == nil && hasOpenAIQuotaObservation(updates) {
+			updates, err := s.probeOpenAICodexSnapshot(ctx, account)
+			if err == nil && hasOpenAIQuotaObservation(updates) {
 				mergeAccountExtra(account, updates)
 				applyExtraToUsage(usage, account.Extra, now)
 				usage.Source = "active"
+			} else {
+				if err == nil {
+					err = errOpenAICodexProbeNoQuotaHeaders
+				}
+				usage.ErrorDetail = openAICodexProbeFailureDetail(err)
+				slog.Warn("openai_codex_probe_failed",
+					"account_id", account.ID,
+					"siwc", account.IsSIWCEnabled(),
+					"detail", usage.ErrorDetail,
+				)
 			}
 		}
 		if usage.Source != "active" {
@@ -1009,6 +1025,11 @@ func (s *AccountUsageService) probeOpenAICodexSnapshot(ctx context.Context, acco
 
 	updates, err := extractOpenAICodexProbeUpdates(resp)
 	if err != nil {
+		var statusErr *openAICodexProbeStatusError
+		if errors.As(err, &statusErr) && resp.Body != nil {
+			body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+			statusErr.Code = openAICodexProbeErrorCode(body)
+		}
 		return nil, err
 	}
 	if hasOpenAIQuotaObservation(updates) {
@@ -1042,6 +1063,58 @@ func (s *AccountUsageService) persistOpenAICodexProbeSnapshotContext(ctx context
 	}()
 }
 
+var errOpenAICodexProbeNoQuotaHeaders = errors.New("upstream returned no quota headers")
+
+type openAICodexProbeStatusError struct {
+	StatusCode int
+	Code       string
+}
+
+func (e *openAICodexProbeStatusError) Error() string {
+	if e.Code == "" {
+		return fmt.Sprintf("openai codex probe returned status %d", e.StatusCode)
+	}
+	return fmt.Sprintf("openai codex probe returned status %d (%s)", e.StatusCode, e.Code)
+}
+
+func openAICodexProbeFailureDetail(err error) string {
+	var statusErr *openAICodexProbeStatusError
+	switch {
+	case err == nil:
+		return ""
+	case errors.As(err, &statusErr):
+		if statusErr.Code == "" {
+			return fmt.Sprintf("HTTP %d", statusErr.StatusCode)
+		}
+		return fmt.Sprintf("HTTP %d %s", statusErr.StatusCode, statusErr.Code)
+	case errors.Is(err, errOpenAICodexProbeNoQuotaHeaders):
+		return "no quota headers"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	default:
+		detail := err.Error()
+		if len(detail) > 120 {
+			detail = detail[:120]
+		}
+		return detail
+	}
+}
+
+func openAICodexProbeErrorCode(body []byte) string {
+	for _, path := range []string{"error.code", "detail.code", "error.type", "code", "detail"} {
+		value := gjson.GetBytes(body, path)
+		if value.Type != gjson.String {
+			continue
+		}
+		code := strings.TrimSpace(value.String())
+		if code == "" || len(code) > 64 || strings.ContainsAny(code, " \n\t") {
+			continue
+		}
+		return code
+	}
+	return ""
+}
+
 func extractOpenAICodexProbeUpdates(resp *http.Response) (map[string]any, error) {
 	if resp == nil {
 		return nil, nil
@@ -1050,9 +1123,9 @@ func extractOpenAICodexProbeUpdates(resp *http.Response) (map[string]any, error)
 		return buildCodexUsageExtraUpdates(snapshot, time.Now()), nil
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("openai codex probe returned status %d", resp.StatusCode)
+		return nil, &openAICodexProbeStatusError{StatusCode: resp.StatusCode}
 	}
-	return nil, nil
+	return nil, errOpenAICodexProbeNoQuotaHeaders
 }
 
 func mergeAccountExtra(account *Account, updates map[string]any) {

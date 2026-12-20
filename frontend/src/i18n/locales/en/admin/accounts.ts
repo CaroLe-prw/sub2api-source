@@ -2091,6 +2091,7 @@ export default {
         activeQuery: 'Query',
         quotaRefreshFailedCached: 'Refresh failed. Showing a previous observation; remaining quota is unconfirmed.',
         quotaRefreshFailedUnknown: 'Refresh failed. Current quota is unknown.',
+        quotaRefreshFailedReason: 'Reason: {reason}',
         quotaObservedAt: 'Quota observed: ',
         quotaObservationUnknown: 'Unknown (cached)',
         estimatedTotalCost: 'Est. total ${cost}',

@@ -147,6 +147,9 @@
         {{ t(hasOpenAIQuotaObservation
           ? 'admin.accounts.usageWindow.quotaRefreshFailedCached'
           : 'admin.accounts.usageWindow.quotaRefreshFailedUnknown') }}
+        <span v-if="usageInfo?.error_detail" data-testid="quota-refresh-failed-reason">
+          {{ t('admin.accounts.usageWindow.quotaRefreshFailedReason', { reason: usageInfo.error_detail }) }}
+        </span>
       </div>
       <div v-if="hasOpenAIUsageFallback" class="space-y-1">
         <UsageProgressBar

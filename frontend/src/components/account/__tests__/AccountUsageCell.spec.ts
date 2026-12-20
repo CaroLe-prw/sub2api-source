@@ -972,6 +972,21 @@ describe('AccountUsageCell', () => {
       wrapper.unmount()
     })
 
+    it('shows the probe failure reason next to the refresh failure', async () => {
+      getUsage.mockResolvedValue({
+        ...snapshot(), updated_at: null,
+        error_code: 'quota_refresh_failed', error: 'Could not refresh quota', error_detail: 'HTTP 401 token_revoked'
+      })
+      const wrapper = mount(AccountUsageCell, {
+        props: { account: makeAccount({ id: 8105, platform: 'openai', type: 'oauth' }) },
+        global: { stubs: { OpenAIQuotaResetCell: stubs.OpenAIQuotaResetCell } }
+      })
+      await flushPromises()
+      const reason = wrapper.get('[data-testid="quota-refresh-failed-reason"]')
+      expect(reason.text()).toContain('quotaRefreshFailedReason')
+      wrapper.unmount()
+    })
+
     it('shows local usage with an unknown percentage when no quota has been fetched', async () => {
       getUsage.mockResolvedValue({
         ...snapshot(), updated_at: null,
