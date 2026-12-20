@@ -166,13 +166,11 @@ func (w *siwcCaptureWriter) Flush() {}
 const (
 	siwcNativeCompactThreshold    = 1000
 	siwcNativeCompactMinBodyBytes = 6000
-	siwcNativeCompactTail         = "Context checkpoint only. Reply with exactly: OK"
 )
 
 // buildSIWCNativeCompactBody asks the SIWC Responses route for server-side
 // compaction (context_management), which yields the same encrypted
-// "compaction" item that native /responses/compact returns. A trailing
-// developer instruction keeps the incidental model reply to a few tokens.
+// "compaction" item that native /responses/compact returns.
 func buildSIWCNativeCompactBody(req map[string]any) ([]byte, error) {
 	var history []any
 	if items, ok := req["input"].([]any); ok {
@@ -181,8 +179,6 @@ func buildSIWCNativeCompactBody(req map[string]any) ([]byte, error) {
 		history = append(history, map[string]any{"type": "message", "role": "user",
 			"content": []any{map[string]any{"type": "input_text", "text": text}}})
 	}
-	history = append(history, map[string]any{"type": "message", "role": "developer",
-		"content": []any{map[string]any{"type": "input_text", "text": siwcNativeCompactTail}}})
 	body := map[string]any{"model": req["model"], "stream": true, "store": false, "input": history,
 		"context_management": []any{map[string]any{"type": "compaction", "compact_threshold": siwcNativeCompactThreshold}}}
 	for _, key := range []string{"instructions", "tools", "reasoning", "text", "prompt_cache_key"} {
