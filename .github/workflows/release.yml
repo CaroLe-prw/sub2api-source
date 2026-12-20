@@ -93,6 +93,8 @@ jobs:
 
   build-frontend:
     needs: prepare
+    env:
+      NODE_OPTIONS: --max-old-space-size=5120
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
