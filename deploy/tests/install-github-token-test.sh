@@ -100,4 +100,15 @@ test "$(grep -c 'github_api_curl .*https://api.github.com/' "$ROOT_DIR/deploy/in
 grep -Fq 'curl -sL "$download_url"' "$ROOT_DIR/deploy/install.sh"
 grep -Fq 'curl -sL "$checksum_url"' "$ROOT_DIR/deploy/install.sh"
 
+(
+    source <(sed '$d' "$ROOT_DIR/deploy/install.sh")
+    test "$GITHUB_REPO" = CaroLe-prw/sub2api
+    test "$(echo '{"tag_name":"v0.3.21.15","name":"Sub2API"}' | release_tags)" = v0.3.21.15
+    test "$(echo '  "tag_name": "v1.2.3",' | release_tags)" = v1.2.3
+    INSTALL_DIR=$TEMP_DIR
+    printf '%s\n' '#!/bin/sh' 'echo "Sub2API 0.3.21.15"' > "$INSTALL_DIR/sub2api"
+    chmod +x "$INSTALL_DIR/sub2api"
+    test "$(get_current_version)" = 0.3.21.15
+)
+
 echo "install GitHub token checks passed"
