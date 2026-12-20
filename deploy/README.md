@@ -1,5 +1,7 @@
 # Sub2API Deployment Files
 
+Configure [private package and image access](PRIVATE_UPDATES.md) before installation or upgrades.
+
 This directory contains files for deploying Sub2API on Linux servers and Apple-silicon Macs.
 
 ## Deployment Methods
@@ -55,17 +57,13 @@ See [APPLE_CONTAINER.md](./APPLE_CONTAINER.md) for configuration, upgrades, pers
 Use the automated preparation script for the easiest setup:
 
 ```bash
-# Download and run the preparation script
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/docker-deploy.sh | bash
-
-# Or download first, then run
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/docker-deploy.sh -o docker-deploy.sh
-chmod +x docker-deploy.sh
-./docker-deploy.sh
+gh repo clone CaroLe-prw/sub2api-source sub2api
+mkdir sub2api-deploy && cd sub2api-deploy
+bash ../sub2api/deploy/docker-deploy.sh
 ```
 
 **What the script does:**
-- Downloads `docker-compose.local.yml` and `.env.example`
+- Copies `docker-compose.local.yml` as `docker-compose.yml` and `.env.example`
 - Automatically generates secure secrets (JWT_SECRET, TOTP_ENCRYPTION_KEY, POSTGRES_PASSWORD)
 - Creates `.env` file with generated secrets
 - Creates necessary data directories (data/, postgres_data/, redis_data/)
@@ -74,13 +72,13 @@ chmod +x docker-deploy.sh
 **After running the script:**
 ```bash
 # Start services
-docker compose -f docker-compose.local.yml up -d
+docker compose up -d
 
 # View logs
-docker compose -f docker-compose.local.yml logs -f sub2api
+docker compose logs -f sub2api
 
 # If admin email/password were auto-generated, find them in logs:
-docker compose -f docker-compose.local.yml logs sub2api | grep "Generated admin"
+docker compose logs sub2api | grep "Generated admin"
 
 # Access Web UI
 # http://localhost:8080
@@ -92,7 +90,7 @@ If you prefer manual control:
 
 ```bash
 # Clone repository
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api/deploy
 
 # Configure environment
@@ -399,12 +397,12 @@ For production servers using systemd.
 ### One-Line Installation
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+gh api -H "Accept: application/vnd.github.raw+json" "repos/CaroLe-prw/sub2api-source/contents/deploy/install.sh?ref=main" > sub2api-install.sh && sudo bash sub2api-install.sh
 ```
 
 ### Manual Installation
 
-1. Download the latest release from [GitHub Releases](https://github.com/Wei-Shaw/sub2api/releases)
+1. Download the latest release from [GitHub Releases](https://github.com/CaroLe-prw/sub2api-source/releases)
 2. Extract and copy the binary to `/opt/sub2api/`
 3. Copy `sub2api.service` to `/etc/systemd/system/`
 4. Run:

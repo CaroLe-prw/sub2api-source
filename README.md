@@ -4,6 +4,8 @@
 
 # Sub2API
 
+Installers and container images are private. Configure [private update access](deploy/PRIVATE_UPDATES.md) before deployment.
+
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)](https://www.postgresql.org/)
@@ -241,7 +243,7 @@ One-click installation script that downloads pre-built binaries from GitHub Rele
 #### Installation Steps
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+gh api -H "Accept: application/vnd.github.raw+json" "repos/CaroLe-prw/sub2api-source/contents/deploy/install.sh?ref=main" > sub2api-install.sh && sudo bash sub2api-install.sh
 ```
 
 The script will:
@@ -291,7 +293,7 @@ sudo journalctl -u sub2api -f
 sudo systemctl restart sub2api
 
 # Uninstall
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
+gh api -H "Accept: application/vnd.github.raw+json" "repos/CaroLe-prw/sub2api-source/contents/deploy/install.sh?ref=main" > sub2api-install.sh && sudo bash sub2api-install.sh uninstall -y
 ```
 
 ---
@@ -314,7 +316,8 @@ Use the automated deployment script for easy setup:
 mkdir -p sub2api-deploy && cd sub2api-deploy
 
 # Download and run deployment preparation script
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/docker-deploy.sh | bash
+gh repo clone CaroLe-prw/sub2api-source sub2api-source
+bash sub2api-source/deploy/docker-deploy.sh
 
 # Start services
 docker compose up -d
@@ -336,7 +339,7 @@ If you prefer manual setup:
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api/deploy
 
 # 2. Copy environment configuration
@@ -468,7 +471,7 @@ rm -rf data/ postgres_data/ redis_data/
 Apple-silicon Macs running macOS 26 can run the full Sub2API, PostgreSQL, and Redis stack with Apple `container` 1.1.0 or newer:
 
 ```bash
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api/deploy
 ./apple-container.sh init
 ./apple-container.sh up
@@ -494,7 +497,7 @@ Build and run from source code for development or customization.
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api
 
 # 2. Install pnpm (if not already installed)

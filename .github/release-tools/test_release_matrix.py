@@ -200,6 +200,9 @@ class ReleaseMatrixTest(unittest.TestCase):
             binary = Path('contexts') / arch / 'sub2api'
             self.assertEqual(binary.read_bytes(), b'fixture')
             self.assertEqual(binary.stat().st_mode & 0o777, 0o755)
+            self.assertEqual((binary.parent / 'backend/resources/data').read_text(), 'fixture')
+            self.assertEqual((binary.parent / 'deploy/docker-entrypoint.sh').read_bytes(),
+                             Path('deploy/docker-entrypoint.sh').read_bytes())
 
     def test_tag_push_requires_committed_version_to_match_tag(self):
         release.VERSION_FILE.write_text('9.8.6\n')

@@ -4,6 +4,8 @@
 
 # Sub2API
 
+インストーラーとイメージは非公開です。デプロイ前に[更新用の認証](deploy/PRIVATE_UPDATES.md)を設定してください。
+
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)](https://www.postgresql.org/)
@@ -237,7 +239,7 @@ GitHub Releases からビルド済みバイナリをダウンロードするワ�
 #### インストール手順
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+gh api -H "Accept: application/vnd.github.raw+json" "repos/CaroLe-prw/sub2api-source/contents/deploy/install.sh?ref=main" > sub2api-install.sh && sudo bash sub2api-install.sh
 ```
 
 スクリプトは以下を実行します:
@@ -287,7 +289,7 @@ sudo journalctl -u sub2api -f
 sudo systemctl restart sub2api
 
 # アンインストール
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
+gh api -H "Accept: application/vnd.github.raw+json" "repos/CaroLe-prw/sub2api-source/contents/deploy/install.sh?ref=main" > sub2api-install.sh && sudo bash sub2api-install.sh uninstall -y
 ```
 
 ---
@@ -310,7 +312,8 @@ PostgreSQL と Redis のコンテナを含む Docker Compose でデプロイし�
 mkdir -p sub2api-deploy && cd sub2api-deploy
 
 # デプロイ準備スクリプトをダウンロードして実行
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/docker-deploy.sh | bash
+gh repo clone CaroLe-prw/sub2api-source sub2api-source
+bash sub2api-source/deploy/docker-deploy.sh
 
 # サービスを起動
 docker compose up -d
@@ -332,7 +335,7 @@ docker compose logs -f sub2api
 
 ```bash
 # 1. リポジトリをクローン
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api/deploy
 
 # 2. 環境設定ファイルをコピー
@@ -464,7 +467,7 @@ rm -rf data/ postgres_data/ redis_data/
 Apple シリコン搭載 Mac と macOS 26 では、Apple `container` 1.1.0 以降を使用して Sub2API、PostgreSQL、Redis の完全なスタックを実行できます:
 
 ```bash
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api/deploy
 ./apple-container.sh init
 ./apple-container.sh up
@@ -490,7 +493,7 @@ cd sub2api/deploy
 
 ```bash
 # 1. リポジトリをクローン
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api
 
 # 2. pnpm をインストール（未インストールの場合）

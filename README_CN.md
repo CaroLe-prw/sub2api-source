@@ -4,6 +4,8 @@
 
 # Sub2API
 
+本仓库的安装包与容器镜像均为私有。部署前请按[私有更新说明](deploy/PRIVATE_UPDATES.md)配置访问权限。
+
 [![Go](https://img.shields.io/badge/Go-1.27.4-00ADD8.svg)](https://golang.org/)
 [![Vue](https://img.shields.io/badge/Vue-3.4+-4FC08D.svg)](https://vuejs.org/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791.svg)](https://www.postgresql.org/)
@@ -267,7 +269,7 @@ fast_mode = true
 #### 安装步骤
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash
+gh api -H "Accept: application/vnd.github.raw+json" "repos/CaroLe-prw/sub2api-source/contents/deploy/install.sh?ref=main" > sub2api-install.sh && sudo bash sub2api-install.sh
 ```
 
 脚本会自动：
@@ -317,7 +319,7 @@ sudo journalctl -u sub2api -f
 sudo systemctl restart sub2api
 
 # 卸载
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install.sh | sudo bash -s -- uninstall -y
+gh api -H "Accept: application/vnd.github.raw+json" "repos/CaroLe-prw/sub2api-source/contents/deploy/install.sh?ref=main" > sub2api-install.sh && sudo bash sub2api-install.sh uninstall -y
 ```
 
 ---
@@ -340,7 +342,8 @@ curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/install
 mkdir -p sub2api-deploy && cd sub2api-deploy
 
 # 下载并运行部署准备脚本
-curl -sSL https://raw.githubusercontent.com/Wei-Shaw/sub2api/main/deploy/docker-deploy.sh | bash
+gh repo clone CaroLe-prw/sub2api-source sub2api-source
+bash sub2api-source/deploy/docker-deploy.sh
 
 # 启动服务
 docker compose up -d
@@ -362,7 +365,7 @@ docker compose logs -f sub2api
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api/deploy
 
 # 2. 复制环境配置文件
@@ -506,7 +509,7 @@ rm -rf data/ postgres_data/ redis_data/
 Apple 芯片 Mac 在 macOS 26 上可使用 Apple `container` 1.1.0 或更高版本运行完整的 Sub2API、PostgreSQL 和 Redis：
 
 ```bash
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api/deploy
 ./apple-container.sh init
 ./apple-container.sh up
@@ -532,7 +535,7 @@ cd sub2api/deploy
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/Wei-Shaw/sub2api.git
+gh repo clone CaroLe-prw/sub2api-source sub2api
 cd sub2api
 
 # 2. 安装 pnpm（如果还没有安装）

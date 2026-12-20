@@ -1,5 +1,7 @@
 # Sub2API Docker Image
 
+Sign in to GHCR with [read-only package access](PRIVATE_UPDATES.md) before pulling images.
+
 Sub2API is an AI API Gateway Platform for distributing and managing AI product subscription API quotas.
 
 ## Quick Start
@@ -10,7 +12,7 @@ docker run -d \
   -p 8080:8080 \
   -e DATABASE_URL="postgres://user:pass@host:5432/sub2api" \
   -e REDIS_URL="redis://host:6379" \
-  weishaw/sub2api:latest
+  ghcr.io/carole-prw/sub2api-private:latest
 ```
 
 ## Docker Compose
@@ -20,7 +22,7 @@ version: '3.8'
 
 services:
   sub2api:
-    image: weishaw/sub2api:latest
+    image: ghcr.io/carole-prw/sub2api-private:latest
     ports:
       - "8080:8080"
     environment:
@@ -86,5 +88,5 @@ Docker restores existing containers after a host restart.
 
 ## Links
 
-- [GitHub Repository](https://github.com/weishaw/sub2api)
-- [Documentation](https://github.com/weishaw/sub2api#readme)
+- [GitHub Repository](https://github.com/CaroLe-prw/sub2api-source)
+- [Documentation](https://github.com/CaroLe-prw/sub2api-source#readme)

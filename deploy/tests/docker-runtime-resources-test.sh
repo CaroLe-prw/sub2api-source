@@ -28,7 +28,11 @@ test -s backend/resources/model-pricing/model_prices_and_context_window.json || 
 
 assert_line Dockerfile.goreleaser 'COPY --chown=sub2api:sub2api backend/resources /app/resources'
 assert_line deploy/Dockerfile 'COPY --from=backend-builder --chown=sub2api:sub2api /app/backend/resources /app/resources'
-assert_count .goreleaser.yaml '      - backend/resources' 4
+# Full releases now build both contexts from the verified archives.
+assert_line .github/release-tools/release_matrix.py "        shutil.copytree('backend/resources', dest / 'backend/resources', dirs_exist_ok=True)"
+for compose in deploy/docker-compose.yml deploy/docker-compose.local.yml deploy/docker-compose.standalone.yml; do
+  assert_line "$compose" '    image: ghcr.io/carole-prw/sub2api-private:latest'
+done
 assert_count .goreleaser.simple.yaml '      - backend/resources' 1
 
 printf 'docker runtime resources test passed\n'
