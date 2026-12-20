@@ -34,3 +34,25 @@ python -m pip install -r .github/release-tools/requirements-release.txt
 python -m unittest discover -s .github/release-tools -p 'test_release_matrix.py'
 bash -n .github/release-tools/release-images.sh
 ```
+
+## Publishing from the private development repository
+
+Push development changes to `CaroLe-prw/sub2api-source`. A change to
+`backend/cmd/server/VERSION` on main triggers Auto Tag, which dispatches
+Release. Only tag a version whose entire tracked tree can be distributed.
+Release uses the public repository's write deploy key stored in the private
+Actions secret `PUBLIC_RELEASE_DEPLOY_KEY`. It creates one root commit from the
+tagged tree and a fresh annotation, then pushes only that version tag to
+`CaroLe-prw/sub2api`. The public tag workflow builds the binaries and images,
+including the corresponding source archive in a full release. The updater
+continues to use the public repository. Private pushes do not publish images.
+
+To verify access without publishing, dispatch Release in the private repo on
+main with an existing version tag and `dry_run=true`. To retry a failed public
+build, dispatch Release in the public repo for that tag. Never push development
+branches or private Git objects to the public repo. Do not merge public
+snapshot tags into the private repo. Use `git fetch --no-tags upstream` to
+integrate upstream changes.
+
+Run `bash .github/release-tools/test-publish-snapshot.sh` to verify history
+isolation, tag validation, safe retries and dry runs against local repositories.

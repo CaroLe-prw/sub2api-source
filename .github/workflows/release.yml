@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       dry_run:
-        description: 'Build and verify all selected artifacts without publishing'
+        description: 'Verify private snapshot push or build public artifacts without publishing'
         required: false
         type: boolean
         default: false
@@ -38,7 +38,32 @@ env:
   DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == true }}
 
 jobs:
+  snapshot:
+    if: github.repository == 'CaroLe-prw/sub2api-source'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test installer and release isolation
+        run: |
+          bash deploy/tests/install-github-token-test.sh
+          bash .github/release-tools/test-publish-snapshot.sh
+      - uses: actions/checkout@v6
+        with:
+          repository: CaroLe-prw/sub2api
+          ref: main
+          path: release-target
+          ssh-key: ${{ secrets.PUBLIC_RELEASE_DEPLOY_KEY }}
+      - name: Publish the release tree without private history
+        env:
+          TARGET_DIR: release-target
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: bash .github/release-tools/publish-snapshot.sh
+
   prepare:
+    if: github.repository != 'CaroLe-prw/sub2api-source'
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
@@ -261,6 +286,11 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME || 'skip' }}
         run: bash "$RUNNER_TEMP/release-tools/release-images.sh"
+      - name: Package the corresponding source for the full release
+        if: ${{ env.SIMPLE_RELEASE != 'true' }}
+        run: |
+          git archive --format=tar.gz --prefix="sub2api-$RELEASE_VERSION/" \
+            --output="release-input/sub2api_${RELEASE_VERSION}_source.tar.gz" "$RELEASE_SHA"
       - name: Get annotated tag notes
         id: tag_message
         run: |

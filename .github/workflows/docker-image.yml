@@ -19,6 +19,8 @@ permissions:
 
 jobs:
   build-and-push:
+    # Development commits must never replace the public image.
+    if: github.repository != 'CaroLe-prw/sub2api-source'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

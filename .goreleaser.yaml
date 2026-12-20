@@ -206,6 +206,10 @@ release:
     **Manual download:**
     Download the appropriate archive for your platform from the assets below.
 
+    **Corresponding source (LGPL-3.0)**
+
+    [Download the source for this build](https://github.com/{{ .Env.GITHUB_REPO_OWNER }}/{{ .Env.GITHUB_REPO_NAME }}/releases/download/{{ .Tag }}/sub2api_{{ .Version }}_source.tar.gz)
+
     ## 📚 Documentation
 
     - [GitHub Repository](https://github.com/{{ .Env.GITHUB_REPO_OWNER }}/{{ .Env.GITHUB_REPO_NAME }})
