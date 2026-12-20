@@ -31,7 +31,7 @@ CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
 # Configuration
-GITHUB_REPO="CaroLe-prw/sub2api"
+GITHUB_REPO="CaroLe-prw/sub2api-source"
 INSTALL_DIR="/opt/sub2api"
 SERVICE_NAME="sub2api"
 SERVICE_USER="sub2api"
@@ -473,6 +473,9 @@ check_dependencies() {
         missing+=("tar")
     fi
 
+    for dependency in sha256sum python3; do
+        command -v "$dependency" &>/dev/null || missing+=("$dependency")
+    done
     if [ ${#missing[@]} -gt 0 ]; then
         print_error "$(msg 'missing_deps'): ${missing[*]}"
         print_info "$(msg 'install_deps_first')"
@@ -480,7 +483,24 @@ check_dependencies() {
     fi
 }
 
-# Authenticate only GitHub REST API requests. Release asset downloads must stay anonymous.
+# Read a root-managed systemd EnvironmentFile as data, never as shell code.
+load_update_token() {
+    if [ -z "${UPDATE_GITHUB_TOKEN:-}" ] && [ -r /etc/sub2api-update.env ]; then
+        local line
+        while IFS= read -r line || [ -n "$line" ]; do
+            case "$line" in
+                UPDATE_GITHUB_TOKEN=*) UPDATE_GITHUB_TOKEN=${line#*=} ;;
+            esac
+        done < /etc/sub2api-update.env
+    fi
+    if [[ ! "${UPDATE_GITHUB_TOKEN:-}" =~ ^[a-zA-Z0-9_.-]+$ ]]; then
+        echo "Set UPDATE_GITHUB_TOKEN in /etc/sub2api-update.env with read access to $GITHUB_REPO" >&2
+        return 1
+    fi
+    export -n UPDATE_GITHUB_TOKEN
+}
+
+# Authenticate only fixed GitHub API endpoints. Never forward the token to a CDN.
 github_api_curl() {
     local arg
     local expect_value=false
@@ -512,7 +532,7 @@ github_api_curl() {
         esac
     done
 
-    if [ "$expect_value" = true ] || [[ "$url" != https://api.github.com/* ]]; then
+    if [ "$expect_value" = true ] || [[ "$url" != "https://api.github.com/repos/$GITHUB_REPO/releases"* ]]; then
         echo "github_api_curl requires exactly one GitHub API URL" >&2
         return 2
     fi
@@ -528,6 +548,25 @@ github_api_curl() {
     fi
 }
 
+# GitHub may return the bytes directly or a redirect to a signed URL.
+# Use two independent curl calls so neither credentials nor signed URLs reach argv.
+download_asset() {
+    local id=$1 dest=$2 redirect
+    [[ "$id" =~ ^[1-9][0-9]*$ ]] || return 1
+    load_update_token || return 1
+    redirect=$(printf 'header = "Authorization: Bearer %s"\n' "$UPDATE_GITHUB_TOKEN" |
+        GITHUB_TOKEN= GH_TOKEN= curl -q --config - --globoff --fail --silent --show-error \
+        --connect-timeout 15 --max-time 600 -H 'Accept: application/octet-stream' \
+        -o "$dest" -w '%{redirect_url}' "https://api.github.com/repos/$GITHUB_REPO/releases/assets/$id") || return 1
+    if [ -n "$redirect" ]; then
+        [[ "$redirect" == https://release-assets.githubusercontent.com/* || "$redirect" == https://objects.githubusercontent.com/* ]] || return 1
+        [[ "$redirect" != *[[:space:]]* && "$redirect" != *'"'* && "$redirect" != *'\'* ]] || return 1
+        printf 'url = "%s"\n' "$redirect" | GITHUB_TOKEN= GH_TOKEN= curl -q --config - --globoff \
+            --fail --silent --show-error --proto '=https' --connect-timeout 15 --max-time 600 -o "$dest" || return 1
+    fi
+    test -s "$dest"
+}
+
 # Accept both compact and pretty GitHub JSON, including four-part release tags.
 release_tags() {
     grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"v[0-9]+(\.[0-9]+){2,3}(-[0-9A-Za-z.-]+)?"' | cut -d '"' -f 4
@@ -535,6 +574,7 @@ release_tags() {
 
 # Get latest release version
 get_latest_version() {
+    load_update_token
     print_info "$(msg 'fetching_version')"
     LATEST_VERSION=$(github_api_curl -s --connect-timeout 10 --max-time 30 "https://api.github.com/repos/${GITHUB_REPO}/releases/latest" 2>/dev/null | release_tags)
 
@@ -549,6 +589,7 @@ get_latest_version() {
 
 # List available versions
 list_versions() {
+    load_update_token
     print_info "$(msg 'fetching_versions')"
 
     local versions
@@ -572,6 +613,7 @@ list_versions() {
 
 # Validate if a version exists
 validate_version() {
+    load_update_token
     local version="$1"
 
     # Check for empty version
@@ -585,6 +627,7 @@ validate_version() {
         version="v$version"
     fi
 
+    [[ "$version" =~ ^v[0-9]+(\.[0-9]+){2,3}(-[0-9A-Za-z.-]+)?$ ]] || return 1
     print_info "$(msg 'validating_version') $version" >&2
 
     # Check if the release exists
@@ -618,46 +661,46 @@ get_current_version() {
     fi
 }
 
-# Download and extract
-download_and_extract() {
+# Complete network requests, integrity checks and extraction before stopping a service.
+stage_release() {
+    load_update_token
     local version_num=${LATEST_VERSION#v}
     local archive_name="sub2api_${version_num}_${OS}_${ARCH}.tar.gz"
-    local download_url="https://github.com/${GITHUB_REPO}/releases/download/${LATEST_VERSION}/${archive_name}"
-    local checksum_url="https://github.com/${GITHUB_REPO}/releases/download/${LATEST_VERSION}/checksums.txt"
-
-    print_info "$(msg 'downloading') ${archive_name}..."
-
-    # Create temp directory
+    local ids archive_id checksum_id expected_checksum actual_checksum
     TEMP_DIR=$(mktemp -d)
-    trap "rm -rf $TEMP_DIR" EXIT
-
-    # Download archive
-    if ! curl -sL "$download_url" -o "$TEMP_DIR/$archive_name"; then
-        print_error "$(msg 'download_failed')"
-        exit 1
+    trap 'rm -rf -- "$TEMP_DIR"' EXIT
+    print_info "$(msg 'downloading') ${archive_name}..."
+    github_api_curl -s --connect-timeout 10 --max-time 45 \
+        "https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${LATEST_VERSION}" > "$TEMP_DIR/release.json"
+    ids=$(python3 - "$TEMP_DIR/release.json" "$archive_name" <<'PYTHON'
+import json, sys
+with open(sys.argv[1]) as f:
+    ids = {item["name"]: item["id"] for item in json.load(f).get("assets", [])}
+if sys.argv[2] not in ids or "checksums.txt" not in ids:
+    sys.exit("Missing private release or assets. Check UPDATE_GITHUB_TOKEN and the version.")
+print(ids[sys.argv[2]], ids["checksums.txt"])
+PYTHON
+    )
+    read -r archive_id checksum_id <<< "$ids"
+    download_asset "$checksum_id" "$TEMP_DIR/checksums.txt"
+    download_asset "$archive_id" "$TEMP_DIR/$archive_name"
+    expected_checksum=$(awk -v name="$archive_name" '$2 == name {print $1}' "$TEMP_DIR/checksums.txt")
+    actual_checksum=$(sha256sum "$TEMP_DIR/$archive_name" | awk '{print $1}')
+    if [[ ! "$expected_checksum" =~ ^[0-9a-f]{64}$ || "$expected_checksum" != "$actual_checksum" ]]; then
+        print_error "$(msg 'checksum_failed')"
+        return 1
     fi
-
-    # Download and verify checksum
-    print_info "$(msg 'verifying_checksum')"
-    if curl -sL "$checksum_url" -o "$TEMP_DIR/checksums.txt" 2>/dev/null; then
-        local expected_checksum=$(grep "$archive_name" "$TEMP_DIR/checksums.txt" | awk '{print $1}')
-        local actual_checksum=$(sha256sum "$TEMP_DIR/$archive_name" | awk '{print $1}')
-
-        if [ "$expected_checksum" != "$actual_checksum" ]; then
-            print_error "$(msg 'checksum_failed')"
-            print_error "Expected: $expected_checksum"
-            print_error "Actual: $actual_checksum"
-            exit 1
-        fi
-        print_success "$(msg 'checksum_verified')"
-    else
-        print_warning "$(msg 'checksum_not_found')"
-    fi
-
-    # Extract
-    print_info "$(msg 'extracting')"
+    print_success "$(msg 'checksum_verified')"
     tar -xzf "$TEMP_DIR/$archive_name" -C "$TEMP_DIR"
+    test -f "$TEMP_DIR/sub2api"
+}
 
+download_and_extract() {
+    stage_release
+    install_staged_release
+}
+
+install_staged_release() {
     # Create install directory
     mkdir -p "$INSTALL_DIR"
 
@@ -747,6 +790,7 @@ PrivateTmp=true
 ReadWritePaths=/opt/sub2api
 
 # Environment - Server configuration
+EnvironmentFile=-/etc/sub2api-update.env
 Environment=GIN_MODE=release
 Environment=SERVER_HOST=${SERVER_HOST}
 Environment=SERVER_PORT=${SERVER_PORT}
@@ -856,6 +900,15 @@ print_completion() {
     echo "=============================================="
 }
 
+# Existing installations predate the optional systemd environment file.
+configure_private_updates() {
+    if [ -f /etc/sub2api-update.env ]; then
+        install -d -m 0755 /etc/systemd/system/sub2api.service.d
+        printf '%s\n' '[Service]' 'EnvironmentFile=-/etc/sub2api-update.env' > /etc/systemd/system/sub2api.service.d/40-private-updates.conf
+        systemctl daemon-reload
+    fi
+}
+
 # Upgrade function
 upgrade() {
     # Check if Sub2API is installed
@@ -872,6 +925,9 @@ upgrade() {
     CURRENT_VERSION=$(get_current_version)
     print_info "$(msg 'current_version'): $CURRENT_VERSION"
 
+    stage_release
+    configure_private_updates
+
     # Stop service
     if systemctl is-active --quiet sub2api; then
         print_info "$(msg 'stopping_service')"
@@ -883,7 +939,7 @@ upgrade() {
     print_info "$(msg 'backup_created'): $INSTALL_DIR/sub2api.backup"
 
     # Download and install new version
-    download_and_extract
+    install_staged_release
 
     # Set permissions
     chown "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/sub2api"
@@ -923,6 +979,10 @@ install_version() {
         exit 0
     fi
 
+    LATEST_VERSION="$target_version"
+    stage_release
+    configure_private_updates
+
     # Stop service if running
     if systemctl is-active --quiet sub2api; then
         print_info "$(msg 'stopping_service')"
@@ -941,11 +1001,7 @@ install_version() {
         print_info "$(msg 'backup_created'): $INSTALL_DIR/$backup_name"
     fi
 
-    # Set LATEST_VERSION to the target version for download_and_extract
-    LATEST_VERSION="$target_version"
-
-    # Download and install
-    download_and_extract
+    install_staged_release
 
     # Set permissions
     chown "$SERVICE_USER:$SERVICE_USER" "$INSTALL_DIR/sub2api"

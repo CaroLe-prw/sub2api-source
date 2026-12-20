@@ -480,3 +480,44 @@ func (s *GitHubReleaseServiceSuite) TestFetchChecksumFile_ContextCancel() {
 func TestGitHubReleaseServiceSuite(t *testing.T) {
 	suite.Run(t, new(GitHubReleaseServiceSuite))
 }
+
+func TestGitHubReleasePrivateDownloadRedirect(t *testing.T) {
+	client := newTestGitHubReleaseClient()
+	client.updateGitHubToken = "test-only"
+	client.downloadHTTPClient.CheckRedirect = githubAPICheckRedirect(nil)
+	client.httpClient.CheckRedirect = githubAPICheckRedirect(nil)
+	const endpoint = "https://api.github.com/repos/CaroLe-prw/sub2api-source/releases/assets/"
+	transport := githubReleaseRoundTripFunc(func(req *http.Request) (*http.Response, error) {
+		h := make(http.Header)
+		status := http.StatusOK
+		if req.URL.Host == "api.github.com" {
+			require.Equal(t, "Bearer test-only", req.Header.Get("Authorization"))
+			require.Equal(t, "application/octet-stream", req.Header.Get("Accept"))
+			if req.URL.String() == endpoint+"123" {
+				status = http.StatusFound
+				h.Set("Location", "https://release-assets.githubusercontent.com/fake")
+			}
+		} else {
+			require.Equal(t, "release-assets.githubusercontent.com", req.URL.Host)
+			require.Empty(t, req.Header.Get("Authorization"))
+		}
+		return &http.Response{StatusCode: status, Header: h, Body: io.NopCloser(strings.NewReader("asset")), Request: req}, nil
+	})
+	client.downloadHTTPClient.Transport = transport
+	client.httpClient.Transport = transport
+	dest := filepath.Join(t.TempDir(), "archive.tar.gz")
+	require.NoError(t, client.DownloadFile(context.Background(), endpoint+"123", dest, 100))
+	data, err := os.ReadFile(dest)
+	require.NoError(t, err)
+	require.Equal(t, "asset", string(data))
+	data, err = client.FetchChecksumFile(context.Background(), endpoint+"456")
+	require.NoError(t, err)
+	require.Equal(t, "asset", string(data))
+	for _, suffix := range []string{"0", "-1", "1?x=y", "123/other", "abc"} {
+		_, err = client.newAssetRequest(context.Background(), endpoint+suffix)
+		require.Error(t, err)
+	}
+	client.updateGitHubToken = ""
+	_, err = client.newAssetRequest(context.Background(), endpoint+"123")
+	require.Error(t, err)
+}

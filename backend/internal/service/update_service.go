@@ -2,6 +2,7 @@ package service
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bufio"
 	"compress/gzip"
 	"context"
@@ -10,7 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -28,13 +28,9 @@ var (
 )
 
 const (
-	updateCacheKey = "update_check_cache"
-	updateCacheTTL = 1200 // 20 minutes
-	githubRepo     = "CaroLe-prw/sub2api"
-
-	// Security: allowed download domains for updates
-	allowedDownloadHost = "github.com"
-	allowedAssetHost    = "objects.githubusercontent.com"
+	updateCacheTTL  = 1200 // 20 minutes
+	githubRepo      = "CaroLe-prw/sub2api-source"
+	ReleaseAssetAPI = "https://api.github.com/repos/" + githubRepo + "/releases/assets/"
 
 	// Security: max download size (500MB)
 	maxDownloadSize = 500 * 1024 * 1024
@@ -99,6 +95,7 @@ type ReleaseInfo struct {
 
 // Asset represents a release asset
 type Asset struct {
+	ID          int64  `json:"id"`
 	Name        string `json:"name"`
 	DownloadURL string `json:"download_url"`
 	Size        int64  `json:"size"`
@@ -124,9 +121,18 @@ type RollbackVersion struct {
 }
 
 type GitHubAsset struct {
+	ID                 int64  `json:"id"`
 	Name               string `json:"name"`
 	BrowserDownloadURL string `json:"browser_download_url"`
 	Size               int64  `json:"size"`
+}
+
+func releaseAssets(files []GitHubAsset) []Asset {
+	result := make([]Asset, len(files))
+	for i, a := range files {
+		result[i] = Asset{ID: a.ID, Name: a.Name, DownloadURL: a.BrowserDownloadURL, Size: a.Size}
+	}
+	return result
 }
 
 // CheckUpdate checks for available updates
@@ -175,37 +181,37 @@ func (s *UpdateService) PerformUpdate(ctx context.Context) error {
 	return s.applyReleaseAssets(ctx, info.ReleaseInfo.Assets)
 }
 
+// Keep filenames for extraction and checksum lookup. Download using the numeric
+// asset ID from the configured repository, never an address from cached JSON.
+func selectReleaseAssets(files []Asset, platform string) (archive, checksum Asset, err error) {
+	ext := ".tar.gz"
+	if strings.HasPrefix(platform, "windows_") {
+		ext = ".zip"
+	}
+	for _, file := range files {
+		if file.Name == "checksums.txt" {
+			checksum = file
+		}
+		if strings.HasPrefix(file.Name, "sub2api_") && strings.HasSuffix(file.Name, "_"+platform+ext) && filepath.IsLocal(file.Name) && filepath.Base(file.Name) == file.Name && !strings.ContainsAny(file.Name, `/\`) {
+			archive = file
+		}
+	}
+	if archive.ID <= 0 || checksum.ID <= 0 {
+		return Asset{}, Asset{}, fmt.Errorf("no compatible release found for %s (missing archive or checksums.txt)", platform)
+	}
+	return archive, checksum, nil
+}
+
 // applyReleaseAssets downloads the platform archive from the given release assets,
 // verifies its checksum, and atomically swaps the running binary.
 // Shared by PerformUpdate (latest) and RollbackToVersion (specific older version).
 func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []Asset) error {
-	// Find matching archive and checksum for current platform
-	archiveName := s.getArchiveName()
-	var downloadURL string
-	var checksumURL string
-
-	for _, asset := range releaseAssets {
-		if strings.Contains(asset.Name, archiveName) && !strings.HasSuffix(asset.Name, ".txt") {
-			downloadURL = asset.DownloadURL
-		}
-		if asset.Name == "checksums.txt" {
-			checksumURL = asset.DownloadURL
-		}
+	archive, checksum, err := selectReleaseAssets(releaseAssets, s.getArchiveName())
+	if err != nil {
+		return err
 	}
-
-	if downloadURL == "" {
-		return fmt.Errorf("no compatible release found for %s/%s", runtime.GOOS, runtime.GOARCH)
-	}
-
-	// SECURITY: Validate download URL is from trusted domain
-	if err := validateDownloadURL(downloadURL); err != nil {
-		return fmt.Errorf("invalid download URL: %w", err)
-	}
-	if checksumURL != "" {
-		if err := validateDownloadURL(checksumURL); err != nil {
-			return fmt.Errorf("invalid checksum URL: %w", err)
-		}
-	}
+	downloadURL := ReleaseAssetAPI + strconv.FormatInt(archive.ID, 10)
+	checksumURL := ReleaseAssetAPI + strconv.FormatInt(checksum.ID, 10)
 
 	// Get current executable path
 	exePath, err := os.Executable()
@@ -228,16 +234,13 @@ func (s *UpdateService) applyReleaseAssets(ctx context.Context, releaseAssets []
 	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	// Download archive
-	archivePath := filepath.Join(tempDir, filepath.Base(downloadURL))
+	archivePath := filepath.Join(tempDir, archive.Name)
 	if err := s.downloadFile(ctx, downloadURL, archivePath); err != nil {
 		return fmt.Errorf("download failed: %w", err)
 	}
 
-	// Verify checksum if available
-	if checksumURL != "" {
-		if err := s.verifyChecksum(ctx, archivePath, checksumURL); err != nil {
-			return fmt.Errorf("checksum verification failed: %w", err)
-		}
+	if err := s.verifyChecksum(ctx, archivePath, checksumURL); err != nil {
+		return fmt.Errorf("checksum verification failed: %w", err)
 	}
 
 	// Extract binary from archive
@@ -348,14 +351,7 @@ func (s *UpdateService) RollbackToVersion(ctx context.Context, version string) e
 		return ErrRollbackVersionNotAllowed
 	}
 
-	assets := make([]Asset, len(match.Assets))
-	for i, a := range match.Assets {
-		assets[i] = Asset{
-			Name:        a.Name,
-			DownloadURL: a.BrowserDownloadURL,
-			Size:        a.Size,
-		}
-	}
+	assets := releaseAssets(match.Assets)
 
 	return s.applyReleaseAssets(ctx, assets)
 }
@@ -407,14 +403,7 @@ func (s *UpdateService) fetchLatestRelease(ctx context.Context) (*UpdateInfo, er
 
 	latestVersion := strings.TrimPrefix(release.TagName, "v")
 
-	assets := make([]Asset, len(release.Assets))
-	for i, a := range release.Assets {
-		assets[i] = Asset{
-			Name:        a.Name,
-			DownloadURL: a.BrowserDownloadURL,
-			Size:        a.Size,
-		}
-	}
+	assets := releaseAssets(release.Assets)
 
 	return &UpdateInfo{
 		CurrentVersion: s.currentVersion,
@@ -440,32 +429,6 @@ func (s *UpdateService) getArchiveName() string {
 	osName := runtime.GOOS
 	arch := runtime.GOARCH
 	return fmt.Sprintf("%s_%s", osName, arch)
-}
-
-// validateDownloadURL checks if the URL is from an allowed domain
-// SECURITY: This prevents SSRF and ensures downloads only come from trusted GitHub domains
-func validateDownloadURL(rawURL string) error {
-	parsedURL, err := url.Parse(rawURL)
-	if err != nil {
-		return fmt.Errorf("invalid URL: %w", err)
-	}
-
-	// Must be HTTPS
-	if parsedURL.Scheme != "https" {
-		return fmt.Errorf("only HTTPS URLs are allowed")
-	}
-
-	// Check against allowed hosts
-	host := parsedURL.Host
-	// GitHub release URLs can be from github.com or objects.githubusercontent.com
-	if host != allowedDownloadHost &&
-		!strings.HasSuffix(host, "."+allowedDownloadHost) &&
-		host != allowedAssetHost &&
-		!strings.HasSuffix(host, "."+allowedAssetHost) {
-		return fmt.Errorf("download from untrusted host: %s", host)
-	}
-
-	return nil
 }
 
 func (s *UpdateService) verifyChecksum(ctx context.Context, filePath, checksumURL string) error {
@@ -506,6 +469,40 @@ func (s *UpdateService) verifyChecksum(ctx context.Context, filePath, checksumUR
 }
 
 func (s *UpdateService) extractBinary(archivePath, destPath string) error {
+	if strings.HasSuffix(archivePath, ".zip") {
+		zr, err := zip.OpenReader(archivePath)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = zr.Close() }()
+		for _, file := range zr.File {
+			if file.Name != "sub2api.exe" || !file.Mode().IsRegular() {
+				continue
+			}
+			if file.UncompressedSize64 > maxDownloadSize {
+				return fmt.Errorf("binary too large")
+			}
+			src, err := file.Open()
+			if err != nil {
+				return err
+			}
+			defer func() { _ = src.Close() }()
+			out, err := os.Create(destPath)
+			if err != nil {
+				return err
+			}
+			n, copyErr := io.Copy(out, io.LimitReader(src, maxDownloadSize+1))
+			closeErr := out.Close()
+			if copyErr != nil {
+				return copyErr
+			}
+			if n > maxDownloadSize {
+				return fmt.Errorf("binary too large")
+			}
+			return closeErr
+		}
+		return fmt.Errorf("binary not found in archive")
+	}
 	f, err := os.Open(archivePath)
 	if err != nil {
 		return err
@@ -600,6 +597,7 @@ func (s *UpdateService) getFromCache(ctx context.Context) (*UpdateInfo, error) {
 	}
 
 	var cached struct {
+		Repo        string       `json:"repo"`
 		Latest      string       `json:"latest"`
 		ReleaseInfo *ReleaseInfo `json:"release_info"`
 		Timestamp   int64        `json:"timestamp"`
@@ -608,7 +606,7 @@ func (s *UpdateService) getFromCache(ctx context.Context) (*UpdateInfo, error) {
 		return nil, err
 	}
 
-	if time.Now().Unix()-cached.Timestamp > updateCacheTTL {
+	if cached.Repo != githubRepo || time.Now().Unix()-cached.Timestamp > updateCacheTTL {
 		return nil, fmt.Errorf("cache expired")
 	}
 
@@ -624,10 +622,12 @@ func (s *UpdateService) getFromCache(ctx context.Context) (*UpdateInfo, error) {
 
 func (s *UpdateService) saveToCache(ctx context.Context, info *UpdateInfo) {
 	cacheData := struct {
+		Repo        string       `json:"repo"`
 		Latest      string       `json:"latest"`
 		ReleaseInfo *ReleaseInfo `json:"release_info"`
 		Timestamp   int64        `json:"timestamp"`
 	}{
+		Repo:        githubRepo,
 		Latest:      info.LatestVersion,
 		ReleaseInfo: info.ReleaseInfo,
 		Timestamp:   time.Now().Unix(),

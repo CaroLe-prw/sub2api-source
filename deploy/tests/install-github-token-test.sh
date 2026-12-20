@@ -24,7 +24,7 @@ run_api_curl() {
     CURL_ARGS_LOG="$1" HOME="$TEMP_DIR/home" PATH="$TEMP_DIR:$PATH" UPDATE_GITHUB_TOKEN="${2:-}" \
         GITHUB_TOKEN="github-fallback" GH_TOKEN="gh-fallback" \
         bash -c 'source <(sed "\$d" "$1"); github_api_curl -s "$2"' bash \
-        "$ROOT_DIR/deploy/install.sh" "https://api.github.com/repos/CaroLe-prw/sub2api/releases/latest"
+        "$ROOT_DIR/deploy/install.sh" "https://api.github.com/repos/CaroLe-prw/sub2api-source/releases/latest"
 }
 
 run_api_curl "$TEMP_DIR/authenticated" "update-secret"
@@ -41,7 +41,7 @@ if grep -Eq 'update-secret|github-fallback|gh-fallback' "$TEMP_DIR/authenticated
     echo "installer exposed a token in curl environment" >&2
     exit 1
 fi
-test "$(grep -Fxc 'https://api.github.com/repos/CaroLe-prw/sub2api/releases/latest' "$TEMP_DIR/authenticated")" -eq 1
+test "$(grep -Fxc 'https://api.github.com/repos/CaroLe-prw/sub2api-source/releases/latest' "$TEMP_DIR/authenticated")" -eq 1
 if grep -Fq 'example.com/collect' "$TEMP_DIR/authenticated" || grep -Fq 'X-Leaked-From-Curlrc' "$TEMP_DIR/authenticated" ||
     grep -Fq 'example.com/collect' "$TEMP_DIR/authenticated.stdin" || grep -Fq 'X-Leaked-From-Curlrc' "$TEMP_DIR/authenticated.stdin"; then
     echo "installer allowed hostile curl config into authenticated invocation" >&2
@@ -59,7 +59,7 @@ if grep -Fq 'Authorization:' "$TEMP_DIR/anonymous"; then
     exit 1
 fi
 test ! -s "$TEMP_DIR/anonymous.stdin"
-test "$(grep -Fxc 'https://api.github.com/repos/CaroLe-prw/sub2api/releases/latest' "$TEMP_DIR/anonymous")" -eq 1
+test "$(grep -Fxc 'https://api.github.com/repos/CaroLe-prw/sub2api-source/releases/latest' "$TEMP_DIR/anonymous")" -eq 1
 if grep -Fq 'example.com/collect' "$TEMP_DIR/anonymous" || grep -Fq 'X-Leaked-From-Curlrc' "$TEMP_DIR/anonymous"; then
     echo "installer allowed hostile curl config into anonymous invocation" >&2
     exit 1
@@ -82,27 +82,48 @@ assert_unsafe_invocation_rejected() {
 }
 
 assert_unsafe_invocation_rejected non-api -s \
-    "https://github.com/CaroLe-prw/sub2api/releases/download/v1/asset"
+    "https://github.com/CaroLe-prw/sub2api-source/releases/download/v1/asset"
 assert_unsafe_invocation_rejected mixed-host -s \
-    "https://api.github.com/repos/CaroLe-prw/sub2api/releases/latest" \
+    "https://api.github.com/repos/CaroLe-prw/sub2api-source/releases/latest" \
     "https://example.com/collect"
 assert_unsafe_invocation_rejected multiple-api -s \
-    "https://api.github.com/repos/CaroLe-prw/sub2api/releases/latest" \
-    "https://api.github.com/repos/CaroLe-prw/sub2api/releases"
+    "https://api.github.com/repos/CaroLe-prw/sub2api-source/releases/latest" \
+    "https://api.github.com/repos/CaroLe-prw/sub2api-source/releases"
 assert_unsafe_invocation_rejected url-option -s --url \
     "https://example.com/collect" \
-    "https://api.github.com/repos/CaroLe-prw/sub2api/releases/latest"
+    "https://api.github.com/repos/CaroLe-prw/sub2api-source/releases/latest"
 
-# Every installer release API request must use the scoped helper.
-test "$(grep -c 'github_api_curl .*https://api.github.com/' "$ROOT_DIR/deploy/install.sh")" -eq 3
-
-# Asset and checksum downloads must continue to call curl directly.
-grep -Fq 'curl -sL "$download_url"' "$ROOT_DIR/deploy/install.sh"
-grep -Fq 'curl -sL "$checksum_url"' "$ROOT_DIR/deploy/install.sh"
+# Downloads use the authenticated asset API, without forwarding headers on redirects.
+(
+    source <(sed '$d' "$ROOT_DIR/deploy/install.sh")
+    UPDATE_GITHUB_TOKEN=test_token
+    calls="$TEMP_DIR/requests"
+    curl() {
+        local conf dest=
+        conf=$(cat)
+        printf '%s\n' "$*" >> "$calls"
+        [[ "$*" != *test_token* && "$*" != *signed-value* ]]
+        while [ "$#" -gt 0 ]; do
+            if [ "$1" = -o ]; then dest=$2; fi
+            shift
+        done
+        if [[ "$conf" == *"Authorization: Bearer test_token"* ]]; then
+            printf '%s' "https://release-assets.githubusercontent.com/file?token=signed-value"
+        else
+            [[ "$conf" == *signed-value* ]] && [[ "$conf" != *Authorization* ]]
+            printf 'archive' > "$dest"
+        fi
+    }
+    download_asset 123 "$TEMP_DIR/archive"
+    test "$(cat "$TEMP_DIR/archive")" = archive
+    grep -Fq '/repos/CaroLe-prw/sub2api-source/releases/assets/123' "$calls"
+    if download_asset 0 "$TEMP_DIR/archive"; then exit 1; fi
+    if grep -Eq 'test_token|signed-value' "$calls"; then exit 1; fi
+)
 
 (
     source <(sed '$d' "$ROOT_DIR/deploy/install.sh")
-    test "$GITHUB_REPO" = CaroLe-prw/sub2api
+    test "$GITHUB_REPO" = CaroLe-prw/sub2api-source
     test "$(echo '{"tag_name":"v0.3.21.15","name":"Sub2API"}' | release_tags)" = v0.3.21.15
     test "$(echo '  "tag_name": "v1.2.3",' | release_tags)" = v1.2.3
     INSTALL_DIR=$TEMP_DIR

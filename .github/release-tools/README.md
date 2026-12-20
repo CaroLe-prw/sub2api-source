@@ -1,10 +1,10 @@
 # Release matrix
 
-The release workflow builds the frontend once, then runs each configured Go target on its own Linux runner. `CGO_ENABLED=0` permits cross-compilation. The target matrix is read from `.goreleaser.yaml`, including its exclusions; simple releases select Linux amd64 only.
+The release workflow builds the frontend once, then runs each configured Go target on its own Linux runner. `CGO_ENABLED=0` permits cross-compilation. The target matrix is read from `.goreleaser.yaml`, including its exclusions.
 
-Each build uses GoReleaser OSS in snapshot mode with the selected release version and one target. Archive naming, bundled files, Go flags and release templates remain in the existing GoReleaser configurations. Every archive is accompanied by its source commit, target, version and SHA256. The publishing job verifies the complete matrix before building images or publishing. It uses GoReleaser's `extra_files` support to publish existing archives and checksums, with builds disabled. No Pro license is needed.
+Each build uses GoReleaser OSS in snapshot mode with the selected release version and one target. Archive naming, bundled files, Go flags and release templates remain in the existing GoReleaser configurations. Every archive is accompanied by its source commit, target, version and SHA256. The publishing job verifies the complete matrix before publishing. It uses GoReleaser's `extra_files` support to publish existing archives and checksums, with builds disabled. No Pro license is needed.
 
-Go caches are isolated by target and refreshed on each source commit, with fallback to the preceding target cache. Save uses the original restore key, even if a build hook changes `go.sum`. Matrix jobs upload uniquely named artifacts. The publishing job extracts only the regular Linux binary from each verified archive and restores its executable permission before constructing Docker contexts. QEMU remains limited to runtime-image instructions. DockerHub images are omitted when its credentials are absent; GHCR is always retained. Simple mode still publishes only the amd64 GHCR image and the simple release description.
+The private workflow publishes the five platform archives and checksums to the private GitHub Release. Linux installation is tested against the actual release. Image publication is handled separately by the public Docker workflow.
 
 A tag push is rejected in `prepare`, before anything is built or published, unless `backend/cmd/server/VERSION` at the tagged commit already equals the tag version: commit the VERSION bump first, then tag that commit. Source builds of the tag (`go build`, GitHub source archives, Docker builds without `.git`) embed that file. To re-release an older tag created before this rule, run the workflow manually with `allow_version_mismatch=true`; it then emits a warning and builds with the tag version.
 
@@ -14,45 +14,10 @@ Release tags support both upstream's `vX.Y.Z` format and this fork's `vX.Y.Z.N` 
 
 After fixing release tooling on `main`, use **Run workflow** on `main` with the existing tag as the `tag` input to retry an older release. **Re-run jobs** on the failed run uses its original workflow/tooling revision and will repeat the old failure.
 
-## Validate without publication
+## Private packages and public images
 
-From a branch containing this workflow:
+Push a VERSION change to main in `CaroLe-prw/sub2api-source` to trigger Auto Tag and Release. The private release is published first. The snapshot job then publishes only the tagged tree to `CaroLe-prw/sub2api` using its dedicated deploy key in the private secret `PUBLIC_RELEASE_DEPLOY_KEY`. No private history or tag annotations are included. Every tracked file in a public version is visible to image users.
 
-```bash
-gh workflow run release.yml --ref <branch> \
-  -f tag=<branch> -f dry_run=true -f simple_release=false
-```
+The public tag triggers docker-image.yml, publishing amd64 and arm64 to `ghcr.io/carole-prw/sub2api`. It does not upload standalone packages. Private bootstrap v0.3.21.16 is excluded from public snapshots. For a packages-only release, create the tag via a workflow using its GITHUB_TOKEN and dispatch Release with `packages_only=true`. A direct version tag push triggers the normal release path.
 
-A dry run builds all selected archives and both runtime images, verifies artifact provenance and produces the final checksum file. It exports images locally as OCI archives instead of pushing them. It skips registry logins, GitHub Release publication, DockerHub description updates, and Telegram notifications. Test the simple path separately with `simple_release=true`.
-
-Dry-run artifacts are available in the Actions run, including `release-dry-run-report`. Compare job start/end times, GoReleaser's build duration and cache restore results. Do not present an initial cold-cache run as a warmed-cache benchmark; publishing network time is not measured by dry runs.
-
-Helper checks:
-
-```bash
-python -m pip install -r .github/release-tools/requirements-release.txt
-python -m unittest discover -s .github/release-tools -p 'test_release_matrix.py'
-bash -n .github/release-tools/release-images.sh
-```
-
-## Publishing from the private development repository
-
-Push development changes to `CaroLe-prw/sub2api-source`. A change to
-`backend/cmd/server/VERSION` on main triggers Auto Tag, which dispatches
-Release. Only tag a version whose entire tracked tree can be distributed.
-Release uses the public repository's write deploy key stored in the private
-Actions secret `PUBLIC_RELEASE_DEPLOY_KEY`. It creates one root commit from the
-tagged tree and a fresh annotation, then pushes only that version tag to
-`CaroLe-prw/sub2api`. The public tag workflow builds the binaries and images,
-including the corresponding source archive in a full release. The updater
-continues to use the public repository. Private pushes do not publish images.
-
-To verify access without publishing, dispatch Release in the private repo on
-main with an existing version tag and `dry_run=true`. To retry a failed public
-build, dispatch Release in the public repo for that tag. Never push development
-branches or private Git objects to the public repo. Do not merge public
-snapshot tags into the private repo. Use `git fetch --no-tags upstream` to
-integrate upstream changes.
-
-Run `bash .github/release-tools/test-publish-snapshot.sh` to verify history
-isolation, tag validation, safe retries and dry runs against local repositories.
+Run Release on main with a tag and `dry_run=true` to test the private build. Run the public Docker workflow separately with a public version tag and `dry_run=true` to test images. Installer setup is in [PRIVATE_UPDATES.md](../../deploy/PRIVATE_UPDATES.md).

@@ -254,3 +254,32 @@ func TestUpdateServiceRollbackToVersionAcceptsVPrefix(t *testing.T) {
 	require.NotErrorIs(t, err, ErrRollbackVersionNotAllowed)
 	require.Contains(t, err.Error(), "no compatible release found")
 }
+
+func TestUpdateServicePrivateAssets(t *testing.T) {
+	files := releaseAssets([]GitHubAsset{
+		{ID: 101, Name: "sub2api_0.3.21.15_linux_amd64.tar.gz"},
+		{ID: 102, Name: "sub2api_0.3.21.15_source.tar.gz"},
+		{ID: 103, Name: "checksums.txt"},
+		{ID: 104, Name: "sub2api_0.3.21.15_windows_amd64.zip"},
+	})
+	for platform, id := range map[string]int64{"linux_amd64": 101, "windows_amd64": 104} {
+		archive, checksum, err := selectReleaseAssets(files, platform)
+		require.NoError(t, err)
+		require.Equal(t, id, archive.ID)
+		require.Equal(t, int64(103), checksum.ID)
+	}
+	_, _, err := selectReleaseAssets(files[:2], "linux_amd64")
+	require.Error(t, err)
+	files[0].Name = "sub2api_dir/other_linux_amd64.tar.gz"
+	_, _, err = selectReleaseAssets(files, "linux_amd64")
+	require.Error(t, err)
+}
+
+func TestUpdateServiceIgnoresOldPublicCache(t *testing.T) {
+	cache := &updateServiceCacheStub{data: `{"latest":"99.0.0","timestamp":4102444800}`}
+	svc := NewUpdateService(cache, &updateServiceGitHubClientStub{release: &GitHubRelease{TagName: "v0.3.21.15"}}, "0.3.21.14", "release")
+	info, err := svc.CheckUpdate(context.Background(), false)
+	require.NoError(t, err)
+	require.Equal(t, "0.3.21.15", info.LatestVersion)
+	require.False(t, info.Cached)
+}
