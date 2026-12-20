@@ -81,7 +81,7 @@ func scopedAdminUsageLogResponse(record *service.UsageLog) gin.H {
 	}
 }
 
-func adminUsageLogResponses(c *gin.Context, records []service.UsageLog) any {
+func (h *UsageHandler) adminUsageLogResponses(c *gin.Context, records []service.UsageLog) any {
 	if adminaccess.RestrictedFromContext(c.Request.Context()) != nil {
 		out := make([]gin.H, 0, len(records))
 		for i := range records {
@@ -91,7 +91,9 @@ func adminUsageLogResponses(c *gin.Context, records []service.UsageLog) any {
 	}
 	out := make([]dto.AdminUsageLog, 0, len(records))
 	for i := range records {
-		out = append(out, *dto.UsageLogFromServiceAdmin(&records[i]))
+		row := dto.UsageLogFromServiceAdmin(&records[i])
+		row.PriceCurrency = h.channelService.UsagePriceCurrency(c.Request.Context(), &records[i])
+		out = append(out, *row)
 	}
 	return out
 }

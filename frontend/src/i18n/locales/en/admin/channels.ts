@@ -132,7 +132,7 @@ export default {
       },
       form: {
         priceCurrency: 'Price currency',
-        priceCurrencyHint: 'Available Channels and Model Plaza show channel quotes in this currency without FX conversion. Changing the currency preserves existing amounts.',
+        priceCurrencyHint: 'Available Channels, Model Plaza and admin cost details show channel quotes in this currency. Changing it also updates the symbol on past quotes without converting amounts or changing charges.',
         priceCurrencyFallbackHint: 'Non-USD channels do not auto-fill USD reference prices. Unconfigured prices are shown as unavailable.',
 
         name: 'Name',

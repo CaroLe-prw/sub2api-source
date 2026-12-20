@@ -132,7 +132,7 @@ export default {
       },
       form: {
         priceCurrency: '价格币种',
-        priceCurrencyHint: '可用渠道和模型广场均按此币种展示渠道报价，不做汇率换算。切换币种会保留原有数值。',
+        priceCurrencyHint: '可用渠道、模型广场和管理端费用明细按此币种展示渠道报价。切换币种也会更新历史明细的符号，不换算金额，不改变扣费。',
         priceCurrencyFallbackHint: '非美元渠道不自动填入美元参考价，未配置的价格显示为暂无定价。',
 
         name: '名称',

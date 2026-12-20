@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"strings"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
@@ -31,4 +32,30 @@ func (c *Channel) EffectivePriceCurrency() string {
 		return DefaultChannelPriceCurrency
 	}
 	return c.PriceCurrency
+}
+
+// UsagePriceCurrency resolves the current channel quote for the admin breakdown.
+// Logs do not snapshot currency. Keep global fallback prices in USD and never
+// use a replacement channel after a group has been reassigned.
+func (s *ChannelService) UsagePriceCurrency(ctx context.Context, log *UsageLog) string {
+	if s == nil || log == nil || log.ChannelID == nil || log.GroupID == nil {
+		return DefaultChannelPriceCurrency
+	}
+	cache, err := s.loadCache(ctx)
+	if err != nil || cache == nil {
+		return DefaultChannelPriceCurrency
+	}
+	gid := *log.GroupID
+	ch := cache.channelByGroupID[gid]
+	if ch == nil || ch.ID != *log.ChannelID || ch.EffectivePriceCurrency() == DefaultChannelPriceCurrency {
+		return DefaultChannelPriceCurrency
+	}
+	for _, model := range usageBillingModelCandidates(log.Model, log.RequestedModel,
+		optionalStringValue(log.UpstreamModel), optionalStringValue(log.UpstreamResponseModel)) {
+		pricing := lookupPricingAcrossPlatforms(cache, gid, cache.groupPlatform[gid], model)
+		if !pricingNeedsFallback(pricing) {
+			return ch.EffectivePriceCurrency()
+		}
+	}
+	return DefaultChannelPriceCurrency
 }

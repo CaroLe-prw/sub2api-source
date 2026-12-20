@@ -2111,6 +2111,8 @@ export interface UsageLogAccountSummary {
 }
 
 export interface AdminUsageLog extends UsageLog {
+  /** Original quote only. User and account charges retain their billing units. */
+  price_currency?: string
   response_diagnostics?: { upstream: string; downstream: string } | null
   upstream_model?: string | null
   upstream_reasoning_effort?: string | null

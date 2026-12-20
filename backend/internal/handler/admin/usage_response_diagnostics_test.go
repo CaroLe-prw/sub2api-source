@@ -40,7 +40,7 @@ func TestAdminUsageResponseDiagnostics(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gin.SetMode(gin.TestMode)
-			h := NewUsageHandler(service.NewUsageService(&diagnosticUsageRepo{value: tc.value}, nil, nil, nil), nil, nil, nil)
+			h := NewUsageHandler(service.NewUsageService(&diagnosticUsageRepo{value: tc.value}, nil, nil, nil), nil, nil, nil, nil)
 			r := gin.New()
 			r.GET("/:id/response", h.ResponseDiagnostics)
 			w := httptest.NewRecorder()

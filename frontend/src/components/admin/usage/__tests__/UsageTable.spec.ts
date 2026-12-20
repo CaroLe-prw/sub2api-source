@@ -336,6 +336,36 @@ describe('admin UsageTable tooltip', () => {
     }
   })
 
+  it.each([['CNY', '¥'], ['USD', '$'], [undefined, '$']] as const)(
+    'shows DeepSeek quotes in %s while keeping billed amounts in dollars',
+    async (price_currency, symbol) => {
+      const row = {
+        ...baseImageRow, model: 'deepseek-v4-flash', price_currency,
+        billing_mode: 'token', image_count: 0,
+        input_tokens: 4565, input_cost: 0.004565,
+        output_tokens: 199, output_cost: 0.000796,
+        cache_read_cost: 0.0010528, total_cost: 0.0064138,
+        actual_cost: 0.00064138, account_stats_cost: 0.0009,
+      }
+      const wrapper = mount(UsageTable, {
+        props: { data: [row], loading: false, columns: [] },
+        global: { stubs: { DataTable: DataTableStub, EmptyState: true, Icon: true, Teleport: true } },
+      })
+      try {
+        const triggers = wrapper.findAll('.group.relative')
+        await triggers[triggers.length - 1].trigger('mouseenter')
+        const text = wrapper.get('.fixed').text()
+        for (const amount of ['0.00456500', '0.00079600', '1.0000 / 1M tokens', '4.0000 / 1M tokens', '0.00105280', '0.00641380']) {
+          expect(text).toContain(symbol + amount)
+        }
+        expect(text).toContain('$0.00064138')
+        expect(text).toContain('$0.00090000')
+      } finally {
+        wrapper.unmount()
+      }
+    },
+  )
+
   it('shows service tier and billing breakdown in cost tooltip', async () => {
     const row = {
       request_id: 'req-admin-1',

@@ -81,3 +81,33 @@ func TestListAvailable_NativeCurrencyNeverUsesUSDFallback(t *testing.T) {
 		})
 	}
 }
+
+func TestUsagePriceCurrency(t *testing.T) {
+	id, gid, other := int64(1), int64(2), int64(3)
+	price := 1e-6
+	svc := &ChannelService{}
+	svc.cache.Store(populateChannelCache([]Channel{{
+		ID: id, GroupIDs: []int64{gid}, PriceCurrency: "CNY",
+		ModelPricing: []ChannelModelPricing{
+			{Platform: "deepseek", Models: []string{"deepseek-v4-*"}, InputPrice: &price},
+			{Platform: "deepseek", Models: []string{"deepseek-chat"}},
+		},
+	}}, map[int64]string{gid: "deepseek"}))
+	model := "deepseek-v4-flash"
+	for _, tc := range []struct {
+		name string
+		log  UsageLog
+		want string
+	}{
+		{"configured", UsageLog{ChannelID: &id, GroupID: &gid, Model: model}, "CNY"},
+		{"alias", UsageLog{ChannelID: &id, GroupID: &gid, Model: "alias", UpstreamModel: &model}, "CNY"},
+		{"global price", UsageLog{ChannelID: &id, GroupID: &gid, Model: "deepseek-chat"}, "USD"},
+		{"unconfigured", UsageLog{ChannelID: &id, GroupID: &gid, Model: "deepseek-flash"}, "USD"},
+		{"reassigned group", UsageLog{ChannelID: &other, GroupID: &gid, Model: model}, "USD"},
+		{"no channel", UsageLog{Model: model}, "USD"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, svc.UsagePriceCurrency(context.Background(), &tc.log))
+		})
+	}
+}
