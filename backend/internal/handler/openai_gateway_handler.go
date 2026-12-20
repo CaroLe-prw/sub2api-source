@@ -447,9 +447,42 @@ const (
 )
 
 const (
-	encryptedAgentDegradedHeader = "X-Sub2api-Degraded"
-	encryptedAgentDegradedValue  = "encrypted_agent"
+	encryptedAgentDegradedHeader       = "X-Sub2api-Degraded"
+	encryptedAgentDegradedValue        = "encrypted_agent"
+	encryptedAgentPartialDegradedValue = "encrypted_agent_partial"
+	encryptedAgentOwnerWaitMessage     = "The account that produced this agent history is temporarily unavailable. Retry after %s to continue without losing context."
+	encryptedAgentOwnerWaitCloseReason = "agent history owner temporarily unavailable; retry later"
 )
+
+func writeEncryptedAgentOwnerWaitWSError(ctx context.Context, conn *coderws.Conn, wait service.OpenAIAgentOwnerWait) {
+	if conn == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	errType := "api_error"
+	if wait.StatusCode == http.StatusTooManyRequests {
+		errType = "rate_limit_error"
+	}
+	payload, err := json.Marshal(gin.H{
+		"event_id":    "evt_" + wait.Code,
+		"type":        "error",
+		"status":      wait.StatusCode,
+		"retry_after": wait.RetryAfterSeconds(),
+		"error": gin.H{
+			"type":    errType,
+			"code":    wait.Code,
+			"message": fmt.Sprintf(encryptedAgentOwnerWaitMessage, wait.RetryAt.UTC().Format(time.RFC3339)),
+		},
+	})
+	if err != nil {
+		return
+	}
+	writeCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	_ = conn.Write(writeCtx, coderws.MessageText, payload)
+}
 
 // Responses handles OpenAI Responses API endpoint
 // POST /openai/v1/responses
@@ -820,6 +853,32 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		)
 		return true
 	}
+	var agentOwnerID int64
+	if encryptedAgent && !videoRead && previousResponseID == "" {
+		plan := h.gatewayService.PlanOpenAIAgentOwnerRouting(c.Request.Context(), apiKey.GroupID, apiKey.ID, forwardBody)
+		if len(plan.StripDigests) > 0 {
+			stripped, strippedItems, stripErr := h.gatewayService.StripOpenAIAgentDigests(c, forwardBody, plan.StripDigests)
+			if stripErr == nil && strippedItems > 0 {
+				forwardBody = stripped
+				c.Header(encryptedAgentDegradedHeader, encryptedAgentPartialDegradedValue)
+			}
+			reqLog.Warn("openai.encrypted_agent_owner_partial_strip",
+				zap.Int64("owner_account_id", plan.OwnerID),
+				zap.Int("owner_count", plan.OwnerCount),
+				zap.Int("stripped_items", strippedItems),
+				zap.Error(stripErr),
+			)
+		}
+		agentOwnerID = plan.OwnerID
+		encryptedAgent = service.HasEncryptedAgentMessage(forwardBody)
+		if !encryptedAgent {
+			agentOwnerID = 0
+			requiredCapability = openAIResponsesRequiredCapabilityForRequest(imageIntent, needsResponses, requestPlatform)
+			if avoidSIWC {
+				requiredCapability = service.OpenAIEndpointCapabilityWithoutSIWC(requiredCapability)
+			}
+		}
+	}
 	videoSkippedIncompatible := false
 	imageSizeRouted := imageIntent && requestPlatform == service.PlatformOpenAI
 	imageSize := ""
@@ -856,9 +915,12 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		// Select account supporting the requested model
 		reqLog.Debug("openai.account_selecting", zap.Int("excluded_account_count", len(failedAccountIDs)))
 		selectAccount := h.gatewayService.SelectAccountWithSchedulerForCapability
-		if pinnedRetryAccountID > 0 {
-			pinnedID := pinnedRetryAccountID
-			pinnedRetryAccountID = 0
+		pinnedID := pinnedRetryAccountID
+		pinnedRetryAccountID = 0
+		if pinnedID == 0 && encryptedAgent && agentOwnerID > 0 && len(failedAccountIDs) == 0 {
+			pinnedID = agentOwnerID
+		}
+		if pinnedID > 0 {
 			selectAccount = func(ctx context.Context, groupID *int64, previousResponseID, sessionHash, requestedModel string, excludedIDs map[int64]struct{}, requiredTransport service.OpenAIUpstreamTransport, requiredCapability service.OpenAIEndpointCapability, requireCompact, previousResponseCanMove, useUpstreamTokenCost bool, platformOverride ...string) (*service.AccountSelectionResult, service.OpenAIAccountScheduleDecision, error) {
 				return h.gatewayService.SelectPinnedAccountWithSchedulerForCapability(ctx, pinnedID, groupID, previousResponseID, sessionHash, requestedModel, excludedIDs, requiredTransport, requiredCapability, requireCompact, previousResponseCanMove, useUpstreamTokenCost, platformOverride...)
 			}
@@ -879,6 +941,21 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 		)
 		if encryptedAgent && !videoRead && len(failedAccountIDs) == 0 && lastFailoverErr == nil &&
 			(errors.Is(err, service.ErrNoAvailableAccounts) || (err == nil && (selection == nil || selection.Account == nil))) {
+			if agentOwnerID > 0 {
+				if wait, waiting := h.gatewayService.OpenAIAgentOwnerTemporaryWait(c.Request.Context(), agentOwnerID); waiting {
+					h.gatewayService.ExtendOpenAIAgentOwners(c.Request.Context(), apiKey.GroupID, apiKey.ID, forwardBody, agentOwnerID, wait.RetryAt)
+					markOpsRoutingCapacityLimited(c)
+					c.Header("Retry-After", wait.RetryAfterSeconds())
+					errType := "api_error"
+					if wait.StatusCode == http.StatusTooManyRequests {
+						errType = "rate_limit_error"
+					}
+					h.handleStreamingAwareErrorWithCode(c, wait.StatusCode, errType, wait.Code,
+						fmt.Sprintf(encryptedAgentOwnerWaitMessage, wait.RetryAt.UTC().Format(time.RFC3339)), streamStarted, false)
+					reqLog.Info("openai.encrypted_agent_owner_wait", zap.Int64("owner_account_id", agentOwnerID), zap.Time("retry_at", wait.RetryAt))
+					return
+				}
+			}
 			if degradeEncryptedAgent(0, "bound_account_unavailable") {
 				continue
 			}
@@ -1456,6 +1533,11 @@ func (h *OpenAIGatewayHandler) Responses(c *gin.Context) {
 				}
 				reqLog.Error("openai.forward_failed", fields...)
 				return
+			}
+		}
+		if openAIForwardSucceededForScheduling(result) && requestPlatform == service.PlatformOpenAI {
+			if recorded := h.gatewayService.RecordOpenAIAgentOwners(c, apiKey.GroupID, apiKey.ID, account, attemptBody); recorded > 0 {
+				reqLog.Debug("openai.encrypted_agent_owner_recorded", zap.Int64("account_id", account.ID), zap.Int("items", recorded))
 			}
 		}
 		if openAIForwardSucceededForScheduling(result) && switchCount > 0 {
@@ -3653,6 +3735,26 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		cyberTurnBodiesMu.Unlock()
 		return body
 	}
+	var agentTurnDigestsMu sync.Mutex
+	agentTurnDigestsByTurn := make(map[int][]string)
+	resetAgentTurnDigests := func(firstPayload []byte) {
+		agentTurnDigestsMu.Lock()
+		clear(agentTurnDigestsByTurn)
+		agentTurnDigestsByTurn[1] = service.OpenAIAgentMessageDigests(firstPayload)
+		agentTurnDigestsMu.Unlock()
+	}
+	setAgentTurnDigests := func(turn int, digests []string) {
+		agentTurnDigestsMu.Lock()
+		agentTurnDigestsByTurn[turn] = digests
+		agentTurnDigestsMu.Unlock()
+	}
+	takeAgentTurnDigests := func(turn int) []string {
+		agentTurnDigestsMu.Lock()
+		digests := agentTurnDigestsByTurn[turn]
+		delete(agentTurnDigestsByTurn, turn)
+		agentTurnDigestsMu.Unlock()
+		return digests
+	}
 
 	// 解析渠道级模型映射
 	channelMappingWS, _ := h.gatewayService.ResolveChannelMappingAndRestrict(openAIWSTurnMappingContext(ctx), apiKey.GroupID, wsRouteModel)
@@ -3897,6 +3999,28 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 	ctx = wsPricingCtx
 	wsPoolDenials := newCompositePoolPlatformDenials()
 	wsSelectionCtx := ctx
+	var wsAgentOwnerID int64
+	if encryptedAgent && previousResponseID == "" {
+		plan := h.gatewayService.PlanOpenAIAgentOwnerRouting(ctx, apiKey.GroupID, apiKey.ID, wsAttemptMessage)
+		if len(plan.StripDigests) > 0 {
+			stripped, strippedItems, stripErr := h.gatewayService.StripOpenAIAgentDigests(c, wsAttemptMessage, plan.StripDigests)
+			if stripErr == nil && strippedItems > 0 {
+				wsAttemptMessage = stripped
+			}
+			reqLog.Warn("openai.websocket_encrypted_agent_owner_partial_strip",
+				zap.Int64("owner_account_id", plan.OwnerID),
+				zap.Int("owner_count", plan.OwnerCount),
+				zap.Int("stripped_items", strippedItems),
+				zap.Error(stripErr),
+			)
+		}
+		wsAgentOwnerID = plan.OwnerID
+		if !service.HasEncryptedAgentMessage(wsAttemptMessage) {
+			encryptedAgent = false
+			wsAgentOwnerID = 0
+			requiredCapability = wsBaseCapability
+		}
+	}
 
 	for {
 		if ctx.Err() != nil {
@@ -3912,6 +4036,8 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 		if pinnedWSRetryAccountID > 0 {
 			selectionCtx = service.WithOpenAIPinnedRetryAccount(selectionCtx, pinnedWSRetryAccountID)
 			pinnedWSRetryAccountID = 0
+		} else if encryptedAgent && wsAgentOwnerID > 0 && len(failedAccountIDs) == 0 {
+			selectionCtx = service.WithOpenAIPinnedRetryAccount(selectionCtx, wsAgentOwnerID)
 		}
 		selection, scheduleDecision, err := h.gatewayService.SelectAccountWithSchedulerForCapability(
 			selectionCtx,
@@ -3933,6 +4059,15 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 					zap.Error(openAICompatibleSelectionErrorForLog(err, requestPlatform)),
 					zap.Int("excluded_account_count", len(failedAccountIDs)),
 				)
+			}
+			if lastFailoverErr == nil && encryptedAgent && wsAgentOwnerID > 0 && (err == nil || errors.Is(err, service.ErrNoAvailableAccounts)) {
+				if wait, waiting := h.gatewayService.OpenAIAgentOwnerTemporaryWait(ctx, wsAgentOwnerID); waiting {
+					h.gatewayService.ExtendOpenAIAgentOwners(ctx, apiKey.GroupID, apiKey.ID, wsAttemptMessage, wsAgentOwnerID, wait.RetryAt)
+					reqLog.Info("openai.websocket_encrypted_agent_owner_wait", zap.Int64("owner_account_id", wsAgentOwnerID), zap.Time("retry_at", wait.RetryAt))
+					writeEncryptedAgentOwnerWaitWSError(ctx, wsConn, wait)
+					closeOpenAIClientWS(wsConn, coderws.StatusTryAgainLater, encryptedAgentOwnerWaitCloseReason)
+					return
+				}
 			}
 			if lastFailoverErr == nil && encryptedAgent && (err == nil || errors.Is(err, service.ErrNoAvailableAccounts)) &&
 				degradeWSEncryptedAgent(0, "bound_account_unavailable") {
@@ -4144,6 +4279,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 				c.Set(securityAuditWSTurnContextKey, turn)
 				service.BeginOpsStreamTurn(c, turn)
 				setCyberTurnBody(turn, payload)
+				setAgentTurnDigests(turn, service.OpenAIAgentMessageDigests(payload))
 				// 连接级 cyber session gate 也在 BeforeRequest 先执行，使 native 与
 				// passthrough ingress 都能在 BeforeTurn 及上游写入前无副作用地拒绝。
 				// BeforeTurn 中保留同一检查作为防御式兜底。
@@ -4275,6 +4411,10 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			AfterTurn: func(turn int, result *service.OpenAIForwardResult, turnErr error) {
 				turnStart := getTurnStart(turn)
 				cyberBlockBody := takeCyberTurnBody(turn)
+				agentTurnDigests := takeAgentTurnDigests(turn)
+				if turnErr == nil && result != nil && requestPlatform == service.PlatformOpenAI {
+					h.gatewayService.RecordOpenAIAgentOwnerTurn(c, apiKey.GroupID, apiKey.ID, account, agentTurnDigests, result.AgentOutputDigests)
+				}
 				// 每次 attempt 都清 cyber mark；failover 链结束前保留 recorded guard，
 				// 避免同一逻辑 turn 换号后重复落风控。CyberBlocked 必须在 submit 前
 				// 同步预捕获（task 闭包由 worker 池异步执行，届时 mark 已清除）。
@@ -4414,6 +4554,7 @@ func (h *OpenAIGatewayHandler) ResponsesWebSocket(c *gin.Context) {
 			// Each proxy attempt starts at turn 1, and wsFirstMessage may carry
 			// a failover continuation payload rather than the initial frame.
 			resetCyberTurnBodies(wsFirstMessage)
+			resetAgentTurnDigests(wsFirstMessage)
 			err := h.gatewayService.ProxyResponsesWebSocketFromClient(wsAttemptCtx, c, wsConn, account, token, wsFirstMessage, hooks)
 			if err == nil {
 				reqLog.Info("openai.websocket_ingress_closed", zap.Int64("account_id", account.ID))

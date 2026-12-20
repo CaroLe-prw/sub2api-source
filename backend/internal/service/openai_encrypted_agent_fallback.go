@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -92,7 +93,7 @@ func collectOpenAIEncryptedAgentFallbackDigestsRaw(payload []byte) []string {
 
 func collectOpenAIEncryptedAgentMessageDigestsRaw(payload []byte) []string {
 	var digests []string
-	if len(payload) == 0 {
+	if len(payload) == 0 || !bytes.Contains(payload, []byte("agent_message")) {
 		return digests
 	}
 	input := gjson.Get(openAIWSPayloadStringView(payload), "input")

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
@@ -147,4 +148,68 @@ func runEncryptedAgentStreamRejection(t *testing.T, disabled bool) {
 	require.Contains(t, string(bodies[0]), "opaque-test-message")
 	require.NotContains(t, string(bodies[1]), "opaque-test-message")
 	require.Contains(t, string(bodies[1]), `"continue"`)
+}
+
+func seedEncryptedAgentOwner(t *testing.T, h *OpenAIGatewayHandler, owner service.Account) {
+	t.Helper()
+	c, _ := newAstraProFailoverContext(t, encryptedAgentRequest)
+	groupID := int64(3132)
+	require.Equal(t, 1, h.gatewayService.RecordOpenAIAgentOwners(c, &groupID, 99, &owner, []byte(encryptedAgentRequest)))
+}
+
+func encryptedAgentOwnerAccounts() []service.Account {
+	accounts := solToolsTestAccounts(true, true)
+	accounts[0].Priority = 50
+	accounts[1].Priority = 0
+	return accounts
+}
+
+func TestEncryptedAgentOwnerPinsProducingAccount(t *testing.T) {
+	accounts := encryptedAgentOwnerAccounts()
+	upstream := newAstraProCapturedUpstream(&http.Response{
+		StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}},
+		Body: io.NopCloser(strings.NewReader(solToolsTestResponse)),
+	})
+	h, _ := newSolToolsFailoverHandler(t, accounts, upstream)
+	seedEncryptedAgentOwner(t, h, accounts[0])
+	c, rec := newAstraProFailoverContext(t, encryptedAgentRequest)
+	h.Responses(c)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	_, ids, bodies := upstream.snapshot()
+	require.Equal(t, []int64{1}, ids)
+	require.Contains(t, string(bodies[0]), "opaque-test-message")
+}
+
+func TestEncryptedAgentOwnerRateLimitedAsksClientToWait(t *testing.T) {
+	accounts := encryptedAgentOwnerAccounts()
+	upstream := newAstraProCapturedUpstream()
+	h, repo := newSolToolsFailoverHandler(t, accounts, upstream)
+	seedEncryptedAgentOwner(t, h, accounts[0])
+	resetAt := time.Now().Add(10 * time.Minute)
+	repo.accounts[0].RateLimitResetAt = &resetAt
+	c, rec := newAstraProFailoverContext(t, encryptedAgentRequest)
+	h.Responses(c)
+	_, ids, _ := upstream.snapshot()
+	require.Empty(t, ids)
+	require.Equal(t, http.StatusTooManyRequests, rec.Code, rec.Body.String())
+	require.Equal(t, "encrypted_agent_owner_rate_limited", gjson.GetBytes(rec.Body.Bytes(), "error.code").String())
+	require.NotEmpty(t, rec.Header().Get("Retry-After"))
+}
+
+func TestEncryptedAgentOwnerPermanentlyUnavailableDegrades(t *testing.T) {
+	accounts := encryptedAgentOwnerAccounts()
+	upstream := newAstraProCapturedUpstream(&http.Response{
+		StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}},
+		Body: io.NopCloser(strings.NewReader(solToolsTestResponse)),
+	})
+	h, repo := newSolToolsFailoverHandler(t, accounts, upstream)
+	seedEncryptedAgentOwner(t, h, accounts[0])
+	repo.accounts[0].Schedulable = false
+	c, rec := newAstraProFailoverContext(t, encryptedAgentRequest)
+	h.Responses(c)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.Equal(t, encryptedAgentDegradedValue, rec.Header().Get(encryptedAgentDegradedHeader))
+	_, ids, bodies := upstream.snapshot()
+	require.Equal(t, []int64{2}, ids)
+	require.NotContains(t, string(bodies[0]), "opaque-test-message")
 }

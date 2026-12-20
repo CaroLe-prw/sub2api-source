@@ -254,9 +254,10 @@ func (u OpenAIUsage) HasBillableUnits() bool {
 
 // OpenAIForwardResult represents the result of forwarding
 type OpenAIForwardResult struct {
-	ModelMappingUsage *ChannelUsageFields // Request-time mapping snapshot for media and deferred task billing.
-	RequestID         string
-	ResponseID        string
+	ModelMappingUsage  *ChannelUsageFields // Request-time mapping snapshot for media and deferred task billing.
+	AgentOutputDigests []string
+	RequestID          string
+	ResponseID         string
 	// UpstreamHeaders 是直接上游的响应头，用于按账户配置解析上游请求标识。
 	UpstreamHeaders http.Header
 	Usage           OpenAIUsage
@@ -496,6 +497,7 @@ type OpenAIGatewayService struct {
 	httpUpstream          HTTPUpstream
 	pluginManager         *PluginManager
 	siwcService           *OpenAISIWCService
+	openAIAgentOwners     openAIAgentOwnerMemory
 	deferredService       *DeferredService
 	openAITokenProvider   *OpenAITokenProvider
 	grokTokenProvider     *GrokTokenProvider

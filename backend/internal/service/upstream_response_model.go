@@ -36,6 +36,8 @@ type upstreamResponseModelObserver struct {
 	firstTier         string
 	firstTierConflict bool
 	terminalTier      string
+
+	agentOutputDigests []string
 }
 
 func (o *upstreamResponseModelObserver) Observe(model string, terminal bool) {
@@ -69,6 +71,9 @@ func normalizeObservedUpstreamResponseModel(model string) string {
 }
 
 func (o *upstreamResponseModelObserver) ObserveOpenAI(payload []byte, eventType string) {
+	if digests := collectOpenAIAgentOutputDigests(payload); len(digests) > 0 && len(o.agentOutputDigests) < openAIAgentOwnerMaxDigests {
+		o.agentOutputDigests = append(o.agentOutputDigests, digests...)
+	}
 	model := firstValidTrimmedGJSONString(payload, "response.model", "model")
 	terminal := isUpstreamResponseModelTerminalEvent(eventType)
 	o.Observe(model, terminal)
@@ -191,6 +196,21 @@ func beginUpstreamResponseModelObservation(c *gin.Context) *upstreamResponseMode
 		c.Set(upstreamResponseModelObserverContextKey, observer)
 	}
 	return observer
+}
+
+func (o *upstreamResponseModelObserver) AgentOutputDigests() []string {
+	if o == nil || len(o.agentOutputDigests) == 0 {
+		return nil
+	}
+	return append([]string(nil), o.agentOutputDigests...)
+}
+
+func observedOpenAIAgentOutputDigests(c *gin.Context) []string {
+	observer := upstreamResponseModelObserverFromContext(c)
+	if observer == nil {
+		return nil
+	}
+	return append([]string(nil), observer.agentOutputDigests...)
 }
 
 func upstreamResponseModelObserverFromContext(c *gin.Context) *upstreamResponseModelObserver {

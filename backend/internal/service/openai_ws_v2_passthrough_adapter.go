@@ -995,6 +995,15 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 	}
 
 	completedTurns := atomic.Int32{}
+	var agentOutputMu sync.Mutex
+	var agentOutputDigests []string
+	takeAgentOutputDigests := func() []string {
+		agentOutputMu.Lock()
+		defer agentOutputMu.Unlock()
+		digests := agentOutputDigests
+		agentOutputDigests = nil
+		return digests
+	}
 	turnLifecycle := newOpenAIWSPassthroughTurnLifecycle(true)
 	var acceptedTurnStartedAt atomic.Pointer[time.Time]
 	clientFrameConn := &openAIWSClientFrameConn{
@@ -1318,11 +1327,21 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					turnResult.Usage.OutputTokens,
 					turnResult.Usage.CacheReadInputTokens,
 				)
+				turnResult.AgentOutputDigests = takeAgentOutputDigests()
 				if hooks != nil && hooks.AfterTurn != nil {
 					hooks.AfterTurn(turnNo, turnResult, nil)
 				}
 			},
 			BeforeClientWrite: func(msgType coderws.MessageType, payload []byte) {
+				if msgType == coderws.MessageText {
+					if digests := collectOpenAIAgentOutputDigests(payload); len(digests) > 0 {
+						agentOutputMu.Lock()
+						if len(agentOutputDigests) < openAIAgentOwnerMaxDigests {
+							agentOutputDigests = append(agentOutputDigests, digests...)
+						}
+						agentOutputMu.Unlock()
+					}
+				}
 				if msgType == coderws.MessageText && openAIWSPassthroughIsTerminalOutput(payload) {
 					turnLifecycle.beginTerminalWrite()
 				}
@@ -1461,6 +1480,7 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 			turnCount,
 		)
 		// 正常路径按 terminal 事件逐 turn 已回调；仅在零 turn 场景兜底回调一次。
+		result.AgentOutputDigests = takeAgentOutputDigests()
 		if turnCount == 0 && hooks != nil && hooks.AfterTurn != nil {
 			if hooks.TurnStarted != nil {
 				hooks.TurnStarted(1, time.Now().Add(-result.Duration))
