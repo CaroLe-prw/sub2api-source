@@ -656,9 +656,9 @@ import {
 import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/components/icons/Icon.vue'
 
-const GITHUB_REPO = 'CaroLe-prw/sub2api'
-// GHCR image published by CI (tags carry no "v" prefix, e.g. ghcr.io/carole-prw/sub2api:0.1.146)
-const DOCKER_IMAGE = 'ghcr.io/carole-prw/sub2api'
+const GITHUB_REPO = 'CaroLe-prw/sub2api-source'
+// GHCR image published by CI (tags carry no "v" prefix, e.g. ghcr.io/carole-prw/sub2api-private:0.1.146)
+const DOCKER_IMAGE = 'ghcr.io/carole-prw/sub2api-private'
 
 const { t } = useI18n()
 
@@ -715,7 +715,7 @@ const manualTabs = computed(() => [
 const scriptRollbackCommand = computed(() => {
   if (!selectedRollbackVersion.value) return ''
   const tag = `v${selectedRollbackVersion.value}`
-  return `curl -fsSL https://raw.githubusercontent.com/${GITHUB_REPO}/main/deploy/install.sh | sudo bash -s -- rollback ${tag}`
+  return `gh api -H "Accept: application/vnd.github.raw+json" "repos/${GITHUB_REPO}/contents/deploy/install.sh?ref=main" > sub2api-update.sh && sudo bash sub2api-update.sh rollback ${tag}`
 })
 
 const dockerRollbackCommand = computed(() => {

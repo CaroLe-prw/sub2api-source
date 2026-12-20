@@ -4,7 +4,7 @@ The release workflow builds the frontend once, then runs each configured Go targ
 
 Each build uses GoReleaser OSS in snapshot mode with the selected release version and one target. Archive naming, bundled files, Go flags and release templates remain in the existing GoReleaser configurations. Every archive is accompanied by its source commit, target, version and SHA256. The publishing job verifies the complete matrix before publishing. It uses GoReleaser's `extra_files` support to publish existing archives and checksums, with builds disabled. No Pro license is needed.
 
-The private workflow publishes the five platform archives and checksums to the private GitHub Release. Linux installation is tested against the actual release. Image publication is handled separately by the public Docker workflow.
+The private workflow publishes the five platform archives and checksums to the private GitHub Release. Linux installation is tested against the actual release. The images job extracts the verified Linux binaries for private GHCR publication.
 
 A tag push is rejected in `prepare`, before anything is built or published, unless `backend/cmd/server/VERSION` at the tagged commit already equals the tag version: commit the VERSION bump first, then tag that commit. Source builds of the tag (`go build`, GitHub source archives, Docker builds without `.git`) embed that file. To re-release an older tag created before this rule, run the workflow manually with `allow_version_mismatch=true`; it then emits a warning and builds with the tag version.
 
@@ -14,10 +14,8 @@ Release tags support both upstream's `vX.Y.Z` format and this fork's `vX.Y.Z.N` 
 
 After fixing release tooling on `main`, use **Run workflow** on `main` with the existing tag as the `tag` input to retry an older release. **Re-run jobs** on the failed run uses its original workflow/tooling revision and will repeat the old failure.
 
-## Private packages and public images
+## Private releases and images
 
-Push a VERSION change to main in `CaroLe-prw/sub2api-source` to trigger Auto Tag and Release. The private release is published first. The snapshot job then publishes only the tagged tree to `CaroLe-prw/sub2api` using its dedicated deploy key in the private secret `PUBLIC_RELEASE_DEPLOY_KEY`. No private history or tag annotations are included. Every tracked file in a public version is visible to image users.
+Push a VERSION change to main in `CaroLe-prw/sub2api-source` to trigger Auto Tag and Release. The images job runs after the private release succeeds. It checks GHCR visibility before pushing to `ghcr.io/carole-prw/sub2api-private`. If the package is missing or public the job stops. A stable version updates the major, minor and latest tags. Prereleases publish only versioned tags. Bootstrap v0.3.21.16 is installers-only.
 
-The public tag triggers docker-image.yml, publishing amd64 and arm64 to `ghcr.io/carole-prw/sub2api`. It does not upload standalone packages. Private bootstrap v0.3.21.16 is excluded from public snapshots. For a packages-only release, create the tag via a workflow using its GITHUB_TOKEN and dispatch Release with `packages_only=true`. A direct version tag push triggers the normal release path.
-
-Run Release on main with a tag and `dry_run=true` to test the private build. Run the public Docker workflow separately with a public version tag and `dry_run=true` to test images. Installer setup is in [PRIVATE_UPDATES.md](../../deploy/PRIVATE_UPDATES.md).
+Use manual Release with `dry_run=true` to build archives and both OCI images without publishing. Use `packages_only=true` to skip images. A direct version tag push triggers the normal release path. See [deployment instructions](../../deploy/PRIVATE_UPDATES.md).

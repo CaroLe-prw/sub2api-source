@@ -1,39 +1,39 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${RELEASE_VERSION:?}" "${RELEASE_SHA:?}" "${GITHUB_REPOSITORY:?}" "${RUNNER_TEMP:?}"
-owner=${GITHUB_REPOSITORY%%/*}
-owner=$(printf '%s' "$owner" | tr '[:upper:]' '[:lower:]')
-registries=("ghcr.io/$owner/sub2api")
-if [[ ${SIMPLE_RELEASE:-false} != true && ${DOCKERHUB_USERNAME:-skip} != skip ]]; then
-  registries+=("${DOCKERHUB_USERNAME}/sub2api")
+[[ "$GITHUB_REPOSITORY" == CaroLe-prw/sub2api-source ]]
+[[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(-[0-9A-Za-z.-]+)?$ ]]
+[[ "$RELEASE_SHA" =~ ^[a-f0-9]{40}$ ]]
+image=ghcr.io/carole-prw/sub2api-private
+check_visibility() {
+  local visibility
+  visibility=$(gh api users/CaroLe-prw/packages/container/sub2api-private --jq .visibility)
+  [[ "$visibility" == private ]] || { echo 'Refusing to publish outside private GHCR' >&2; exit 1; }
+}
+if [[ ${DRY_RUN:-true} == false ]]; then
+  check_visibility
 fi
-arches=(amd64 arm64)
-if [[ ${SIMPLE_RELEASE:-false} == true ]]; then arches=(amd64); fi
-for arch in "${arches[@]}"; do
+for arch in amd64 arm64; do
   args=(--platform "linux/$arch" --file ".release-context/$arch/Dockerfile"
     --label "org.opencontainers.image.version=$RELEASE_VERSION"
     --label "org.opencontainers.image.revision=$RELEASE_SHA"
-    --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY")
-  for registry in "${registries[@]}"; do
-    args+=(--tag "$registry:$RELEASE_VERSION-$arch")
-    if [[ ${SIMPLE_RELEASE:-false} == true ]]; then
-      args+=(--tag "$registry:$RELEASE_VERSION" --tag "$registry:latest")
-    fi
-  done
-  if [[ ${DRY_RUN:-false} == true ]]; then
-    args+=(--output "type=oci,dest=$RUNNER_TEMP/sub2api-$arch.oci.tar")
-  else
+    --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+    --tag "$image:$RELEASE_VERSION-$arch")
+  if [[ ${DRY_RUN:-true} == false ]]; then
     args+=(--push)
+  else
+    args+=(--output "type=oci,dest=$RUNNER_TEMP/sub2api-$arch.oci.tar")
   fi
   docker buildx build "${args[@]}" ".release-context/$arch"
 done
-if [[ ${DRY_RUN:-false} != true && ${SIMPLE_RELEASE:-false} != true ]]; then
-  major=${RELEASE_VERSION%%.*}
-  minor=${RELEASE_VERSION#*.}; minor=${minor%%.*}
-  for registry in "${registries[@]}"; do
-    docker buildx imagetools create \
-      --tag "$registry:$RELEASE_VERSION" --tag "$registry:latest" \
-      --tag "$registry:$major.$minor" --tag "$registry:$major" \
-      "$registry:$RELEASE_VERSION-amd64" "$registry:$RELEASE_VERSION-arm64"
-  done
+if [[ ${DRY_RUN:-true} == false ]]; then
+  tags=(--tag "$image:$RELEASE_VERSION")
+  if [[ "$RELEASE_VERSION" != *-* ]]; then
+    major=${RELEASE_VERSION%%.*}
+    minor=${RELEASE_VERSION#*.}
+    tags+=(--tag "$image:$major.${minor%%.*}" --tag "$image:$major" --tag "$image:latest")
+  fi
+  check_visibility
+  docker buildx imagetools create "${tags[@]}" "$image:$RELEASE_VERSION-amd64" "$image:$RELEASE_VERSION-arm64"
+  docker buildx imagetools inspect "$image:$RELEASE_VERSION"
 fi

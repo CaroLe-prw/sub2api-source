@@ -2,7 +2,7 @@
 #
 # Sub2API Installation Script
 # Sub2API 安装脚本
-# Usage: curl -sSL https://raw.githubusercontent.com/CaroLe-prw/sub2api/main/deploy/install.sh | bash
+# Usage: sudo bash deploy/install.sh  (see deploy/PRIVATE_UPDATES.md)
 #
 
 set -e
@@ -766,7 +766,7 @@ install_service() {
     cat > /etc/systemd/system/sub2api.service << EOF
 [Unit]
 Description=Sub2API - AI API Gateway Platform
-Documentation=https://github.com/CaroLe-prw/sub2api
+Documentation=https://github.com/CaroLe-prw/sub2api-source
 After=network.target postgresql.service redis.service
 Wants=postgresql.service redis.service
 
