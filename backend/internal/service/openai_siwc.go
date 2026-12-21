@@ -28,7 +28,6 @@ type OpenAISIWCRepository interface {
 	GetSIWCCredentials(ctx context.Context, accountID int64) (string, error)
 	SaveSIWCCredentials(ctx context.Context, accountID int64, credentials map[string]any, expected, replacement string, exactCredentials bool) (bool, error)
 	PauseSIWCGrant(ctx context.Context, account *Account, expected string, permanent bool, until time.Time, reason string) (bool, error)
-	ListSIWCAccountIDs(ctx context.Context) ([]int64, error)
 }
 
 type openAISIWCTokenClient interface {
@@ -408,10 +407,6 @@ func lockSIWCRefresh(ctx context.Context, id int64, cache OpenAITokenCache) (fun
 }
 
 func (s *OpenAISIWCService) SIWCAccessToken(ctx context.Context, account *Account, cache OpenAITokenCache) (string, error) {
-	return s.siwcAccessToken(ctx, account, cache, openAITokenRefreshSkew)
-}
-
-func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Account, cache OpenAITokenCache, skew time.Duration) (string, error) {
 	_, grant, err := s.readSIWCGrant(ctx, account.ID)
 	if err != nil {
 		return "", err
@@ -422,7 +417,7 @@ func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Accoun
 	if err = validateSIWCGrant(account, grant); err != nil {
 		return "", err
 	}
-	if grant.ExpiresAt > time.Now().Add(skew).Unix() {
+	if grant.ExpiresAt > time.Now().Add(openAITokenRefreshSkew).Unix() {
 		return grant.AccessToken, nil
 	}
 	unlock, err := lockSIWCRefresh(ctx, account.ID, cache)
@@ -430,7 +425,7 @@ func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Accoun
 		return "", err
 	}
 	defer unlock()
-	refreshCtx, cancel := context.WithTimeout(ctx, 50*time.Second)
+	refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 50*time.Second)
 	defer cancel()
 	previous, grant, err := s.readSIWCGrant(refreshCtx, account.ID)
 	if err != nil || grant == nil {
@@ -448,7 +443,7 @@ func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Accoun
 	if err = validateSIWCGrant(fresh, grant); err != nil {
 		return "", err
 	}
-	if grant.ExpiresAt > time.Now().Add(skew).Unix() {
+	if grant.ExpiresAt > time.Now().Add(openAITokenRefreshSkew).Unix() {
 		return grant.AccessToken, nil
 	}
 	client, err := s.tokenClient()
@@ -461,14 +456,14 @@ func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Accoun
 	}
 	refreshStarted := time.Now()
 	slog.Info("openai_siwc.refresh_started", "account_id", fresh.ID, "grant_expires_at", grant.ExpiresAt,
-		"skew_seconds", int64(skew.Seconds()), "proxy", proxy != "")
+		"proxy", proxy != "")
 	token, identity, err := client.SIWCToken(refreshCtx, url.Values{
 		"grant_type":    {"refresh_token"},
 		"client_id":     {grant.ClientID},
 		"refresh_token": {grant.RefreshToken},
 	}, proxy, "")
 	if err != nil {
-		return "", s.pauseSIWCRefreshFailure(ctx, fresh, previous, err)
+		return "", s.pauseSIWCRefreshFailure(refreshCtx, fresh, previous, err)
 	}
 	rotated := token.RefreshToken != "" && token.RefreshToken != grant.RefreshToken
 	if identity != nil {
