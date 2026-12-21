@@ -1,0 +1,51 @@
+//go:build unit
+
+package service
+
+import (
+	"context"
+	"net/http"
+	"testing"
+
+	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/stretchr/testify/require"
+)
+
+func siwcUpstreamErrorStateFixture(siwc bool) (*OpenAIGatewayService, *streamFailedTempUnschedRepo, *Account) {
+	repo := &streamFailedTempUnschedRepo{}
+	svc := &OpenAIGatewayService{
+		accountRepo:      repo,
+		rateLimitService: NewRateLimitService(repo, nil, &config.Config{}, nil, nil),
+	}
+	extra := map[string]any{}
+	if siwc {
+		extra[OpenAISIWCEnabledKey] = true
+	}
+	account := &Account{ID: 3620, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Status: StatusActive, Schedulable: true,
+		Credentials: map[string]any{"email": "user@example.com"}, Extra: extra}
+	return svc, repo, account
+}
+
+func TestSIWCUpstream401DoesNotDisableAccount(t *testing.T) {
+	svc, repo, account := siwcUpstreamErrorStateFixture(true)
+	body := []byte(`{"error_code":"invalid_token"}`)
+	require.False(t, svc.handleOpenAIAccountUpstreamError(context.Background(), account, http.StatusUnauthorized, http.Header{}, body, "gpt-6.2-sol"))
+	require.Zero(t, repo.errorCalls)
+	require.Zero(t, repo.tempCalls)
+	require.Zero(t, repo.rateLimitedCalls)
+}
+
+func TestCodexOAuthUpstream401WithoutRefreshTokenStillDisables(t *testing.T) {
+	svc, repo, account := siwcUpstreamErrorStateFixture(false)
+	body := []byte(`{"error_code":"invalid_token"}`)
+	require.True(t, svc.handleOpenAIAccountUpstreamError(context.Background(), account, http.StatusUnauthorized, http.Header{}, body, "gpt-5.4"))
+	require.Equal(t, 1, repo.errorCalls)
+}
+
+func TestSIWCQuotaExhaustionStillRateLimits(t *testing.T) {
+	svc, repo, account := siwcUpstreamErrorStateFixture(true)
+	body := []byte(`{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"limit"}}`)
+	require.True(t, svc.handleOpenAIAccountUpstreamError(context.Background(), account, http.StatusTooManyRequests, http.Header{}, body, "gpt-6.2-sol"))
+	require.Equal(t, 1, repo.rateLimitedCalls)
+	require.Zero(t, repo.errorCalls)
+}
