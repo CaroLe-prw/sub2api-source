@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -15,10 +15,11 @@ import (
 )
 
 type SIWCRefreshFailure struct {
-	HTTPStatus int
-	Code       string
-	Permanent  bool
-	RetryAfter time.Duration
+	HTTPStatus   int
+	Code         string
+	UpstreamCode string
+	Permanent    bool
+	RetryAfter   time.Duration
 }
 
 func (e *SIWCRefreshFailure) Error() string {
@@ -27,7 +28,7 @@ func (e *SIWCRefreshFailure) Error() string {
 
 func NewSIWCRefreshFailure(status int, body []byte, retryHeader string) error {
 	raw, code := siwcRefreshEnvelopeSignal(body)
-	e := &SIWCRefreshFailure{HTTPStatus: status, Code: code, RetryAfter: 5 * time.Second}
+	e := &SIWCRefreshFailure{HTTPStatus: status, Code: code, UpstreamCode: raw, RetryAfter: 5 * time.Second}
 	if status == http.StatusBadRequest || status == http.StatusUnauthorized || status == http.StatusForbidden {
 		switch code {
 		case "requires_relogin", "account_deactivated", "account_deleted", "account_retired", "authorization_denied", "security_check", "mfa_required", "phone_verification_required":
@@ -176,10 +177,12 @@ func siwcRefreshAccountPaused(a *Account) bool {
 
 func (s *OpenAISIWCService) pauseSIWCRefreshFailure(ctx context.Context, a *Account, expected string, err error) error {
 	if ctx.Err() != nil {
+		slog.Warn("openai_siwc.refresh_aborted", "account_id", a.ID, "ctx_error", ctx.Err().Error(), "error", err)
 		return ctx.Err()
 	}
 	var failure *SIWCRefreshFailure
 	if !errors.As(err, &failure) {
+		slog.Warn("openai_siwc.refresh_failed", "account_id", a.ID, "error", err)
 		return err
 	}
 	until := time.Now().Add(failure.RetryAfter)
@@ -190,13 +193,16 @@ func (s *OpenAISIWCService) pauseSIWCRefreshFailure(ctx context.Context, a *Acco
 	persist, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	changed, persistErr := s.repo.PauseSIWCGrant(persist, a, expected, failure.Permanent, until, reason)
+	logArgs := []any{"account_id", a.ID, "permanent", failure.Permanent, "code", failure.Code,
+		"upstream_code", failure.UpstreamCode, "http_status", failure.HTTPStatus, "retry_after", failure.RetryAfter.String()}
 	if persistErr != nil {
-		log.Printf("SIWC_REFRESH_GUARD account=%d state_write_failed=true", a.ID)
+		slog.Error("openai_siwc.refresh_guard", append(logArgs, "persisted", false, "state_write_error", persistErr)...)
 		return siwcRefreshFailover("siwc_refresh_state_unavailable", GatewayFailureScopeProvider, NextAccountStop)
 	}
 	if !changed {
+		slog.Warn("openai_siwc.refresh_guard", append(logArgs, "persisted", false, "account_changed", true)...)
 		return siwcRefreshFailover("siwc_refresh_account_changed", GatewayFailureScopeAccount, NextAccountRetry)
 	}
-	log.Printf("SIWC_REFRESH_GUARD account=%d permanent=%t code=%s http_status=%d persisted=true", a.ID, failure.Permanent, failure.Code, failure.HTTPStatus)
+	slog.Warn("openai_siwc.refresh_guard", append(logArgs, "persisted", true)...)
 	return siwcRefreshFailover(GatewayFailureReason(fmt.Sprintf("siwc_refresh_%s", failure.Code)), GatewayFailureScopeAccount, NextAccountRetry)
 }

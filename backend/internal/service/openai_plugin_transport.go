@@ -1,9 +1,14 @@
 package service
 
 import (
+	"bytes"
 	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"strings"
+
+	"github.com/tidwall/gjson"
 )
 
 func (s *OpenAIGatewayService) SetPluginManager(manager *PluginManager) {
@@ -75,6 +80,7 @@ func (s *OpenAIGatewayService) doSIWCUpstream(request *http.Request, proxyURL st
 	request.Host = ""
 	resp, err := s.httpUpstream.Do(request, proxyURL, account.ID, account.Concurrency)
 	if err == nil && resp != nil && resp.StatusCode == http.StatusUnauthorized && s.siwcService != nil {
+		logSIWCUpstreamUnauthorized(account, resp)
 		var cache OpenAITokenCache
 		if s.openAITokenProvider != nil {
 			cache = s.openAITokenProvider.tokenCache
@@ -82,4 +88,26 @@ func (s *OpenAIGatewayService) doSIWCUpstream(request *http.Request, proxyURL st
 		s.siwcService.rejectSIWCAccessToken(request.Context(), account, strings.TrimPrefix(authorization, "Bearer "), cache)
 	}
 	return resp, err
+}
+
+const siwcUnauthorizedBodyPeekLimit = 16 << 10
+
+type siwcPeekedBody struct {
+	io.Reader
+	closer io.Closer
+}
+
+func (b *siwcPeekedBody) Close() error { return b.closer.Close() }
+
+func logSIWCUpstreamUnauthorized(account *Account, resp *http.Response) {
+	var head []byte
+	if resp.Body != nil {
+		head, _ = io.ReadAll(io.LimitReader(resp.Body, siwcUnauthorizedBodyPeekLimit))
+		resp.Body = &siwcPeekedBody{Reader: io.MultiReader(bytes.NewReader(head), resp.Body), closer: resp.Body}
+	}
+	slog.Warn("openai_siwc.upstream_unauthorized", "account_id", account.ID,
+		"upstream_code", firstNonEmpty(gjson.GetBytes(head, "error.code").String(), gjson.GetBytes(head, "code").String(), gjson.GetBytes(head, "error_code").String()),
+		"upstream_type", gjson.GetBytes(head, "error.type").String(),
+		"upstream_request_id", resp.Header.Get("x-request-id"),
+		"www_authenticate", resp.Header.Get("WWW-Authenticate"))
 }

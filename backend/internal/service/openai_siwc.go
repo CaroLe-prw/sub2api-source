@@ -363,6 +363,8 @@ func (s *OpenAISIWCService) CompleteSIWCAuthorization(ctx context.Context, id in
 	if !changed {
 		return infraerrors.Conflict("OPENAI_SIWC_ACCOUNT_CHANGED", "Account or SIWC registration changed during authorization; retry")
 	}
+	slog.Info("openai_siwc.authorized", "account_id", id, "returning", consumed.SIWCPreviousGrant != "", "host_id", consumed.SIWCHostID,
+		"client_id", clientID, "expires_in", token.ExpiresIn, "expires_at", grant.ExpiresAt)
 	return nil
 }
 
@@ -439,6 +441,8 @@ func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Accoun
 		return "", err
 	}
 	if siwcRefreshAccountPaused(fresh) {
+		slog.Warn("openai_siwc.refresh_skipped_paused", "account_id", fresh.ID, "status", fresh.Status, "schedulable", fresh.Schedulable,
+			"temp_unschedulable_until", fresh.TempUnschedulableUntil, "grant_expires_at", grant.ExpiresAt)
 		return "", siwcRefreshFailover("siwc_account_paused", GatewayFailureScopeAccount, NextAccountRetry)
 	}
 	if err = validateSIWCGrant(fresh, grant); err != nil {
@@ -455,6 +459,9 @@ func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Accoun
 	if err != nil {
 		return "", err
 	}
+	refreshStarted := time.Now()
+	slog.Info("openai_siwc.refresh_started", "account_id", fresh.ID, "grant_expires_at", grant.ExpiresAt,
+		"skew_seconds", int64(skew.Seconds()), "proxy", proxy != "")
 	token, identity, err := client.SIWCToken(refreshCtx, url.Values{
 		"grant_type":    {"refresh_token"},
 		"client_id":     {grant.ClientID},
@@ -463,11 +470,14 @@ func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Accoun
 	if err != nil {
 		return "", s.pauseSIWCRefreshFailure(ctx, fresh, previous, err)
 	}
+	rotated := token.RefreshToken != "" && token.RefreshToken != grant.RefreshToken
 	if identity != nil {
 		if identity.Subject != grant.Subject {
+			slog.Error("openai_siwc.refresh_identity_rejected", "account_id", fresh.ID, "reason", "subject_mismatch", "refresh_token_rotated", rotated)
 			return "", errors.New("SIWC refresh subscriber mismatch")
 		}
 		if err = validateSIWCIdentity(fresh, identity); err != nil {
+			slog.Error("openai_siwc.refresh_identity_rejected", "account_id", fresh.ID, "reason", err.Error(), "refresh_token_rotated", rotated)
 			return "", err
 		}
 	}
@@ -488,14 +498,19 @@ func (s *OpenAISIWCService) siwcAccessToken(ctx context.Context, account *Accoun
 	}
 	replacement, err := s.encryptor.Encrypt(string(raw))
 	if err != nil {
+		slog.Error("openai_siwc.refresh_persist_failed", "account_id", fresh.ID, "reason", "encrypt", "refresh_token_rotated", rotated)
 		return "", errors.New("failed to encrypt refreshed SIWC credentials")
 	}
 	persistCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer stop()
 	changed, err := s.repo.SaveSIWCCredentials(persistCtx, account.ID, fresh.Credentials, previous, replacement, false)
 	if err != nil || !changed {
+		slog.Error("openai_siwc.refresh_persist_failed", "account_id", fresh.ID, "reason", "save", "changed", changed, "error", err,
+			"refresh_token_rotated", rotated)
 		return "", errors.New("SIWC credentials changed or could not be saved; retry later")
 	}
+	slog.Info("openai_siwc.refresh_succeeded", "account_id", fresh.ID, "expires_in", token.ExpiresIn, "expires_at", grant.ExpiresAt,
+		"refresh_token_rotated", rotated, "id_token_returned", token.IDToken != "", "duration_ms", time.Since(refreshStarted).Milliseconds())
 	return grant.AccessToken, nil
 }
 
@@ -520,17 +535,25 @@ func (s *OpenAISIWCService) rejectSIWCAccessToken(ctx context.Context, account *
 	defer cancel()
 	unlock, err := lockSIWCRefresh(markCtx, account.ID, cache)
 	if err != nil {
+		slog.Warn("openai_siwc.access_token_rejected", "account_id", account.ID, "outcome", "lock_unavailable", "error", err)
 		return
 	}
 	defer unlock()
 	previous, grant, err := s.readSIWCGrant(markCtx, account.ID)
-	if err != nil || grant == nil || grant.AccessToken != token {
+	if err != nil || grant == nil {
+		slog.Warn("openai_siwc.access_token_rejected", "account_id", account.ID, "outcome", "grant_unavailable", "error", err)
+		return
+	}
+	if grant.AccessToken != token {
+		slog.Info("openai_siwc.access_token_rejected", "account_id", account.ID, "outcome", "stale_token", "grant_expires_at", grant.ExpiresAt)
 		return
 	}
 	fresh, err := s.accountFor(markCtx, account.ID)
 	if err != nil {
+		slog.Warn("openai_siwc.access_token_rejected", "account_id", account.ID, "outcome", "account_unavailable", "error", err)
 		return
 	}
+	expiresAt := grant.ExpiresAt
 	grant.ExpiresAt = 0
 	raw, err := json.Marshal(grant)
 	if err != nil {
@@ -540,5 +563,7 @@ func (s *OpenAISIWCService) rejectSIWCAccessToken(ctx context.Context, account *
 	if err != nil {
 		return
 	}
-	_, _ = s.repo.SaveSIWCCredentials(markCtx, account.ID, fresh.Credentials, previous, ciphertext, false)
+	changed, err := s.repo.SaveSIWCCredentials(markCtx, account.ID, fresh.Credentials, previous, ciphertext, false)
+	slog.Warn("openai_siwc.access_token_rejected", "account_id", account.ID, "outcome", "current_token_marked_expired",
+		"grant_expires_at", expiresAt, "seconds_before_expiry", expiresAt-time.Now().Unix(), "saved", changed, "error", err)
 }
