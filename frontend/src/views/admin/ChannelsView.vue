@@ -1726,7 +1726,7 @@ async function handleSubmit() {
       const req: UpdateChannelRequest = {
         name: form.name.trim(),
         price_currency: form.price_currency,
-        description: form.description.trim() || undefined,
+        description: form.description.trim(),
         status: form.status,
         group_ids,
         model_pricing,

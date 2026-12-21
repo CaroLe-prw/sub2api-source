@@ -116,8 +116,8 @@ func TestNonStreamingSSEToJSONInvalidRequestFailedStillWritesError(t *testing.T)
 	require.Error(t, err)
 	var failoverErr *UpstreamFailoverError
 	require.False(t, errors.As(err, &failoverErr), "参数错误不应触发切号")
-	require.Equal(t, http.StatusBadGateway, rec.Code)
-	require.Contains(t, rec.Body.String(), "upstream_error")
+	require.Equal(t, http.StatusBadRequest, rec.Code)
+	require.Contains(t, rec.Body.String(), "invalid_request_error")
 }
 
 // 上下文超限同样不可重放到别的账号——换号也一样超限。
@@ -143,7 +143,7 @@ func TestNonStreamingSSEToJSONContextWindowFailedStillWritesError(t *testing.T) 
 	require.Error(t, err)
 	var failoverErr *UpstreamFailoverError
 	require.False(t, errors.As(err, &failoverErr), "上下文超限换号也无法解决，不应切号")
-	require.Equal(t, http.StatusBadGateway, rec.Code)
+	require.Equal(t, http.StatusBadRequest, rec.Code)
 }
 
 // 响应已提交（例如 body-signal compact 心跳已写出 200 响应头）时禁止切号：
