@@ -49,3 +49,27 @@ func TestSIWCQuotaExhaustionStillRateLimits(t *testing.T) {
 	require.Equal(t, 1, repo.rateLimitedCalls)
 	require.Zero(t, repo.errorCalls)
 }
+
+func TestSIWCAccountIsNotCodexTicketAccount(t *testing.T) {
+	_, _, siwc := siwcUpstreamErrorStateFixture(true)
+	_, _, codex := siwcUpstreamErrorStateFixture(false)
+	require.False(t, isOpenAICodexTicketAccount(siwc))
+	require.True(t, isOpenAICodexTicketAccount(codex))
+}
+
+func TestSIWCCodexModelsManifestIsRetryable(t *testing.T) {
+	_, _, account := siwcUpstreamErrorStateFixture(true)
+	svc := &OpenAIGatewayService{}
+	_, err := svc.FetchCodexModelsManifest(context.Background(), account, "", "")
+	require.Error(t, err)
+	require.True(t, IsRetryableCodexModelsManifestError(err))
+}
+
+func TestSIWCUsageSkipsCodexProbe(t *testing.T) {
+	_, _, account := siwcUpstreamErrorStateFixture(true)
+	svc := &AccountUsageService{cache: NewUsageCache()}
+	usage, err := svc.getOpenAIUsage(context.Background(), account, true)
+	require.NoError(t, err)
+	require.Empty(t, usage.ErrorDetail)
+	require.Equal(t, "passive", usage.Source)
+}

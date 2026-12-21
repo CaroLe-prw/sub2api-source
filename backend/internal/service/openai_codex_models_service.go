@@ -1870,6 +1870,13 @@ func (s *OpenAIGatewayService) FetchCodexModelsManifest(ctx context.Context, acc
 	if account == nil {
 		return nil, infraerrors.New(http.StatusInternalServerError, "OPENAI_CODEX_MODELS_ACCOUNT_REQUIRED", "account is required")
 	}
+	if account.IsSIWCEnabled() {
+		return nil, &codexModelsManifestUpstreamError{
+			err:        infraerrors.New(http.StatusBadGateway, "OPENAI_CODEX_MODELS_SIWC_UNSUPPORTED", "ChatGPT Plan accounts do not serve the Codex models manifest"),
+			retryable:  true,
+			statusCode: http.StatusBadGateway,
+		}
+	}
 	credAccount, err := resolveCredentialAccount(ctx, s.accountRepo, account)
 	if err != nil {
 		return nil, infraerrors.Newf(http.StatusInternalServerError, "OPENAI_CODEX_MODELS_CREDENTIALS_FAILED", "resolve credential account: %v", err)
