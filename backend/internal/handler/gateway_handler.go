@@ -388,11 +388,11 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						zap.Bool("model_not_found", cls.ModelNotFound),
 						zap.Error(err),
 					)
-					message := cls.Message
 					if !cls.ModelNotFound {
-						message = "No available accounts: " + err.Error()
+						cls.Message = "No available accounts: " + err.Error()
 					}
-					h.handleStreamingAwareError(c, cls.Status, cls.ErrType, message, streamStarted)
+					cls = customizeCompositeNoAccountResponse(c, apiKey, err, cls)
+					h.handleStreamingAwareError(c, cls.Status, cls.ErrType, cls.Message, streamStarted)
 					return
 				}
 				action := fs.HandleSelectionExhausted(c.Request.Context())
@@ -789,11 +789,11 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						zap.Bool("model_not_found", cls.ModelNotFound),
 						zap.Error(err),
 					)
-					message := cls.Message
 					if !cls.ModelNotFound {
-						message = "No available accounts: " + err.Error()
+						cls.Message = "No available accounts: " + err.Error()
 					}
-					h.handleStreamingAwareError(c, cls.Status, cls.ErrType, message, streamStarted)
+					cls = customizeCompositeNoAccountResponse(c, schedAPIKey, err, cls)
+					h.handleStreamingAwareError(c, cls.Status, cls.ErrType, cls.Message, streamStarted)
 					return
 				}
 				action := fs.HandleSelectionExhausted(c.Request.Context())
@@ -1817,7 +1817,7 @@ func defaultCodexModelIDsForPlatform(platform string) []string {
 	case service.PlatformDeepseek:
 		return []string{"deepseek-v4-pro", "deepseek-v4-flash", "deepseek-flash"}
 	case service.PlatformMiniMax:
-		return []string{"MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.5"}
+		return []string{"MiniMax-M4", "MiniMax-M4-Highspeed", "MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.5"}
 	default:
 		return defaultModelIDsForPlatform(platform)
 	}
@@ -2499,6 +2499,7 @@ func (h *GatewayHandler) CountTokens(c *gin.Context) {
 		h.errorResponse(c, http.StatusUnauthorized, "authentication_error", "Invalid API key")
 		return
 	}
+	service.BindErrorPassthroughService(c, h.errorPassthroughService)
 
 	_, ok = middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
@@ -2605,6 +2606,7 @@ func (h *GatewayHandler) CountTokens(c *gin.Context) {
 		if err != nil {
 			reqLog.Warn("gateway.count_tokens_select_account_failed", zap.Error(err))
 			cls := classifyNoAccountErrorFromGin(c, h.gatewayService, apiKey, reqModel, routingModel, service.PlatformAnthropic)
+			cls = customizeCompositeNoAccountResponse(c, apiKey, err, cls)
 			if !cls.ModelNotFound {
 				markOpsRoutingCapacityLimitedIfNoAvailable(c, err)
 			}

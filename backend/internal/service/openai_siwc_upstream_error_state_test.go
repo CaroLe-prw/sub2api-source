@@ -65,11 +65,28 @@ func TestSIWCCodexModelsManifestIsRetryable(t *testing.T) {
 	require.True(t, IsRetryableCodexModelsManifestError(err))
 }
 
-func TestSIWCUsageSkipsCodexProbe(t *testing.T) {
+func TestSIWCUsageSkipsCodexProbeAndKeepsLocalWindows(t *testing.T) {
 	_, _, account := siwcUpstreamErrorStateFixture(true)
-	svc := &AccountUsageService{cache: NewUsageCache()}
+	svc := &AccountUsageService{cache: NewUsageCache(), usageLogRepo: &usageBatchLogRepoStub{}}
 	usage, err := svc.getOpenAIUsage(context.Background(), account, true)
 	require.NoError(t, err)
 	require.Empty(t, usage.ErrorDetail)
+	require.Empty(t, usage.ErrorCode)
 	require.Equal(t, "passive", usage.Source)
+	require.Nil(t, usage.UpdatedAt)
+	for _, window := range []*UsageProgress{usage.FiveHour, usage.SevenDay} {
+		require.NotNil(t, window)
+		require.NotNil(t, window.WindowStats)
+		require.True(t, window.UtilizationUnknown)
+	}
+
+	account.Extra["codex_5h_used_percent"] = 32.0
+	usage, err = svc.getOpenAIUsage(context.Background(), account, false)
+	require.NoError(t, err)
+	require.NotNil(t, usage.FiveHour)
+	require.NotNil(t, usage.FiveHour.WindowStats)
+	require.False(t, usage.FiveHour.UtilizationUnknown)
+	require.Equal(t, 32.0, usage.FiveHour.Utilization)
+	require.NotNil(t, usage.SevenDay)
+	require.True(t, usage.SevenDay.UtilizationUnknown)
 }

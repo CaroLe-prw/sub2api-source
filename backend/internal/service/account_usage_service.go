@@ -809,11 +809,10 @@ func (s *AccountUsageService) getOpenAIUsage(ctx context.Context, account *Accou
 	}
 
 	applyExtraToUsage(usage, account.Extra, now)
-	if account.IsSIWCEnabled() {
-		return usage, nil
-	}
 
-	if (force || shouldRefreshOpenAICodexSnapshot(account, usage, now)) && s.shouldProbeOpenAICodexSnapshot(account.ID, now, force) {
+	// SIWC skips the Codex probe, but still needs local 5h and 7d window stats.
+	if !account.IsSIWCEnabled() && (force || shouldRefreshOpenAICodexSnapshot(account, usage, now)) &&
+		s.shouldProbeOpenAICodexSnapshot(account.ID, now, force) {
 		if adminaccess.RestrictedFromContext(ctx) != nil {
 			// 受限额度读取只调用额度 API，不生成 /responses 合成请求或消费重置次数。
 			if s.openAIQuotaService != nil {

@@ -35,7 +35,7 @@ var (
 	openAIResponsesCacheModelRejectionPattern       = regexp.MustCompile(`(?i)(?:^|[^a-z0-9_.\[\]"'])["']?(input\[\d+\]\.content\[\d+\]\.prompt_cache_breakpoint|input\[\d+\]\.prompt_cache_breakpoint|prompt_cache_breakpoint)["']?\s+is\s+not\s+supported\s+on\s+this\s+model\b`)
 	openAIResponsesToolParametersParamPattern       = regexp.MustCompile(`(?i)^(?:tools|input)\[\d+\](?:\.tools\[\d+\])*(?:\.function)?\.parameters$`)
 	openAIResponsesMissingSchemaTypePattern         = regexp.MustCompile(`(?i)\bgot\s+["']?type\s*:\s*["']?none["']?`)
-	openAIResponsesRejectedMessageParamPattern      = regexp.MustCompile(`(?i)(?:(?:unknown|unsupported)[ _-]+parameter|missing required parameter|invalid)\s*(?::|=|is)?\s*["']?(context_management(?:\[\d+\](?:\.[a-z][a-z0-9_]*)?)?|max_output_tokens|truncation|prompt_cache_breakpoint|input\[\d+\]\.content\[\d+\]\.prompt_cache_breakpoint|input\[\d+\]\.[a-z][a-z0-9_]*)(?:["']|\.(?:\s|$)|[,:;](?:\s|$)|\s|$)`)
+	openAIResponsesRejectedMessageParamPattern      = regexp.MustCompile(`(?i)(?:(?:unknown|unsupported)[ _-]+parameter|missing required parameter|invalid)\s*(?::|=|is)?\s*["']?(context_management(?:\[\d+\](?:\.[a-z][a-z0-9_]*)?)?|max_output_tokens|truncation|max_tool_calls|prompt_cache_breakpoint|input\[\d+\]\.content\[\d+\]\.prompt_cache_breakpoint|input\[\d+\]\.[a-z][a-z0-9_]*)(?:["']|\.(?:\s|$)|[,:;](?:\s|$)|\s|$)`)
 )
 
 type openAIResponsesRejectedFieldRetryState struct {
@@ -225,19 +225,18 @@ func normalizeOpenAIResponsesRejectedFieldRetryBody(statusCode int, body, respon
 	if index, ok := openAIResponsesRejectedIDIndex(param); ok {
 		return removeOpenAIResponsesRejectedID(body, index, message)
 	}
-	if param == "max_output_tokens" && gjson.GetBytes(body, "max_output_tokens").Exists() {
-		retryBody, err := sjson.DeleteBytes(body, "max_output_tokens")
-		if err != nil {
-			return nil, "", false, fmt.Errorf("delete rejected max_output_tokens: %w", err)
+	switch param {
+	case "max_output_tokens", "truncation", "max_tool_calls":
+		if param == "max_tool_calls" && !isExplicitOpenAIResponsesUnknownParameter(code, message) {
+			return nil, "", false, nil
 		}
-		return retryBody, "max_output_tokens parameter rejection", true, nil
-	}
-	if param == "truncation" && gjson.GetBytes(body, "truncation").Exists() {
-		retryBody, err := sjson.DeleteBytes(body, "truncation")
-		if err != nil {
-			return nil, "", false, fmt.Errorf("delete rejected truncation: %w", err)
+		if gjson.GetBytes(body, param).Exists() {
+			retryBody, err := sjson.DeleteBytes(body, param)
+			if err != nil {
+				return nil, "", false, fmt.Errorf("delete rejected %s: %w", param, err)
+			}
+			return retryBody, param + " parameter rejection", true, nil
 		}
-		return retryBody, "truncation parameter rejection", true, nil
 	}
 	if cacheMessageParam == "" || param == cacheMessageParam {
 		if retryBody, reason, changed, err := removeOpenAIResponsesRejectedCacheParam(body, param); changed || err != nil {
