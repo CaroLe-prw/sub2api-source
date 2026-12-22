@@ -12,6 +12,8 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/redissession"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 	"github.com/google/wire"
 	"github.com/redis/go-redis/v9"
@@ -991,7 +993,7 @@ var ProviderSet = wire.NewSet(
 	NewOAuthService,
 	ProvideClaudeResetCreditService,
 	ProvideOpenAIOAuthService,
-	NewOpenAISIWCService,
+	ProvideOpenAISIWCService,
 	ProvideGrokOAuthService,
 	wire.Bind(new(GrokOAuthTokenService), new(*GrokOAuthService)),
 	NewGeminiOAuthService,
@@ -1235,4 +1237,20 @@ func ProvideCandyTestRunner(groups GroupRepository, accounts AccountRepository, 
 	runner := NewCandyTestRunner(groups, accounts, tester)
 	runner.Start()
 	return runner
+}
+
+func ProvideOpenAISIWCService(
+	repo OpenAISIWCRepository,
+	accountRepo AccountRepository,
+	proxyRepo ProxyRepository,
+	oauthClient OpenAIOAuthClient,
+	encryptor SecretEncryptor,
+	cfg *config.Config,
+	redisClient *redis.Client,
+) *OpenAISIWCService {
+	svc := NewOpenAISIWCService(repo, accountRepo, proxyRepo, oauthClient, encryptor, cfg)
+	if redisClient != nil {
+		svc.sharedSessions = redissession.New(redisClient, siwcSessionPrefix, openai.SessionTTL)
+	}
+	return svc
 }

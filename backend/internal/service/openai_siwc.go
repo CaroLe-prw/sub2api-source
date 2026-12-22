@@ -15,6 +15,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/redissession"
 	"github.com/google/uuid"
 )
 
@@ -76,6 +77,8 @@ type OpenAISIWCService struct {
 	encryptor   SecretEncryptor
 	sessions    *openai.SessionStore
 	durableKey  bool
+
+	sharedSessions *redissession.Store
 }
 
 func NewOpenAISIWCService(
@@ -238,7 +241,7 @@ func (s *OpenAISIWCService) BeginSIWCAuthorization(ctx context.Context, id int64
 	if err != nil {
 		return nil, err
 	}
-	s.sessions.Set(sessionID, &openai.OAuthSession{
+	if err = s.setSIWCSession(ctx, sessionID, &openai.OAuthSession{
 		State:                   state,
 		CodeVerifier:            verifier,
 		ClientID:                clientID,
@@ -250,7 +253,9 @@ func (s *OpenAISIWCService) BeginSIWCAuthorization(ctx context.Context, id int64
 		SIWCHostID:              host,
 		SIWCPreviousGrant:       previous,
 		SIWCExpectedCredentials: account.Credentials,
-	})
+	}); err != nil {
+		return nil, err
+	}
 	return &OpenAIAuthURLResult{
 		SessionID: sessionID,
 		AuthURL:   openai.BuildSIWCAuthorizationURL(state, openai.GenerateCodeChallenge(verifier), nonce, host, clientID, hint, account.GetCredential("email")),
@@ -261,8 +266,11 @@ func (s *OpenAISIWCService) CompleteSIWCAuthorization(ctx context.Context, id in
 	if err := s.ready(); err != nil {
 		return err
 	}
-	session, ok := s.sessions.Get(sessionID)
-	if !ok || session.SIWCAccountID != id {
+	session, err := s.readSIWCSession(ctx, sessionID, false)
+	if err != nil {
+		return err
+	}
+	if session == nil || session.SIWCAccountID != id {
 		return infraerrors.BadRequest("OPENAI_SIWC_SESSION_INVALID", "SIWC session expired or belongs to another account")
 	}
 	if len(callback) > maxOpenAISIWCCallbackURL {
@@ -285,7 +293,9 @@ func (s *OpenAISIWCService) CompleteSIWCAuthorization(ctx context.Context, id in
 		return infraerrors.BadRequest("OPENAI_SIWC_STATE_INVALID", "Invalid SIWC state")
 	}
 	if q.Get("error") != "" {
-		s.sessions.Delete(sessionID)
+		if err := s.deleteSIWCSession(ctx, sessionID); err != nil {
+			return err
+		}
 		return infraerrors.BadRequest("OPENAI_SIWC_CONSENT_REQUIRED", "SIWC authorization was declined or requires user interaction")
 	}
 	clientID := q.Get("client_id")
@@ -298,8 +308,11 @@ func (s *OpenAISIWCService) CompleteSIWCAuthorization(ctx context.Context, id in
 	if clientID == "" || clientID == openai.SIWCDynamicClientID || q.Get("code") == "" {
 		return infraerrors.BadRequest("OPENAI_SIWC_REGISTRATION_INCOMPLETE", "SIWC callback requires code and issued client ID")
 	}
-	consumed, valid := s.sessions.Take(sessionID)
-	if !valid || consumed.State != session.State || consumed.SIWCAccountID != id {
+	consumed, err := s.readSIWCSession(ctx, sessionID, true)
+	if err != nil {
+		return err
+	}
+	if consumed == nil || consumed.State != session.State || consumed.SIWCAccountID != id {
 		return infraerrors.Conflict("OPENAI_SIWC_SESSION_CONSUMED", "SIWC session was already used")
 	}
 	client, err := s.tokenClient()
