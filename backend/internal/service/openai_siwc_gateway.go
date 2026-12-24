@@ -97,6 +97,7 @@ func normalizeSIWCBody(body []byte) ([]byte, error) {
 			kept = append(kept, raw)
 		}
 		if compactionTriggered {
+			kept = append(kept, siwcNativeCompactTailItem())
 			payload["context_management"] = []any{map[string]any{"type": "compaction", "compact_threshold": siwcNativeCompactThreshold}}
 			if _, hasTools := payload["tools"]; hasTools {
 				payload["tool_choice"] = "none"

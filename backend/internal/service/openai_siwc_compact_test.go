@@ -58,8 +58,10 @@ func TestSIWCNativeCompactBodyRequestsServerCompaction(t *testing.T) {
 	require.Equal(t, "compaction", gjson.GetBytes(raw, "context_management.0.type").String())
 	require.Equal(t, int64(siwcNativeCompactThreshold), gjson.GetBytes(raw, "context_management.0.compact_threshold").Int())
 	require.Equal(t, "none", gjson.GetBytes(raw, "tool_choice").String())
-	require.Equal(t, int64(1), gjson.GetBytes(raw, "input.#").Int())
+	require.Equal(t, int64(2), gjson.GetBytes(raw, "input.#").Int())
 	require.Equal(t, "user", gjson.GetBytes(raw, "input.0.role").String())
+	require.Equal(t, "developer", gjson.GetBytes(raw, "input.1.role").String())
+	require.Equal(t, siwcNativeCompactTail, gjson.GetBytes(raw, "input.1.content.0.text").String())
 	require.NotContains(t, string(raw), "Reply with exactly")
 	require.Equal(t, "k", gjson.GetBytes(raw, "prompt_cache_key").String())
 }
@@ -107,11 +109,15 @@ func TestSIWCNormalizeTranslatesCompactionTrigger(t *testing.T) {
 	require.NoError(t, err)
 	require.NotContains(t, string(raw), "compaction_trigger")
 	require.Equal(t, "compaction", gjson.GetBytes(raw, "context_management.0.type").String())
-	require.Equal(t, int64(1), gjson.GetBytes(raw, "input.#").Int())
+	require.Equal(t, int64(2), gjson.GetBytes(raw, "input.#").Int())
 	require.Equal(t, "user", gjson.GetBytes(raw, "input.0.role").String())
+	require.Equal(t, "developer", gjson.GetBytes(raw, "input.1.role").String())
+	require.Equal(t, siwcNativeCompactTail, gjson.GetBytes(raw, "input.1.content.0.text").String())
 	require.NotContains(t, string(raw), "Reply with exactly")
 
 	plain, err := normalizeSIWCBody([]byte(`{"input":[{"type":"message","role":"user","content":"hi"}]}`))
 	require.NoError(t, err)
 	require.False(t, gjson.GetBytes(plain, "context_management").Exists())
+	require.Equal(t, int64(1), gjson.GetBytes(plain, "input.#").Int())
+	require.NotContains(t, string(plain), "context checkpoint")
 }
