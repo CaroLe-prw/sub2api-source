@@ -9,6 +9,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -462,6 +463,36 @@ func TestBatchImagePublicService_Submit(t *testing.T) {
 		require.Equal(t, "original-session", batchImageDerefString(repo.jobs[first.ID].SessionID))
 		require.Len(t, gemini.submits, 1)
 		require.Equal(t, []string{first.ID}, queue.enqueued)
+	})
+
+	t.Run("idempotency without task name survives retry in a later second", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			svc, repo, _, gemini, _ := newTestBatchImagePublicService(true)
+			firstTaskName := time.Now().Format("2006-01-02 15:04:05")
+
+			first, err := svc.Submit(t.Context(), testBatchImageOwner(), validBatchImageSubmitRequest(), "client-key")
+			require.NoError(t, err)
+			time.Sleep(2 * time.Second)
+			second, err := svc.Submit(t.Context(), testBatchImageOwner(), validBatchImageSubmitRequest(), "client-key")
+			require.NoError(t, err)
+
+			require.Equal(t, first.ID, second.ID)
+			require.Len(t, repo.jobs, 1)
+			require.Len(t, gemini.submits, 1)
+			require.Equal(t, firstTaskName, repo.jobs[first.ID].TaskName)
+		})
+	})
+
+	t.Run("idempotency conflict rejects changed task name", func(t *testing.T) {
+		svc, _, _, _, _ := newTestBatchImagePublicService(true)
+		req := validBatchImageSubmitRequest()
+		req.TaskName = "first"
+		_, err := svc.Submit(ctx, testBatchImageOwner(), req, "client-key")
+		require.NoError(t, err)
+
+		req.TaskName = "second"
+		_, err = svc.Submit(ctx, testBatchImageOwner(), req, "client-key")
+		require.ErrorIs(t, err, ErrBatchImageIdempotencyConflict)
 	})
 
 	t.Run("idempotency conflict rejects changed request", func(t *testing.T) {

@@ -212,6 +212,9 @@ func (s *BatchImagePublicService) Submit(ctx context.Context, owner BatchImageOw
 		return nil, err
 	}
 	requestHash := HashBatchImageSubmitRequest(normalized)
+	if normalized.TaskName == "" {
+		normalized.TaskName = defaultBatchImageTaskName(time.Now())
+	}
 	idempotencyKey = strings.TrimSpace(idempotencyKey)
 	if idempotencyKey != "" {
 		existing, err := s.Repo.GetBatchImageJobByIdempotencyKey(ctx, owner.UserID, owner.APIKeyID, idempotencyKey)
@@ -783,9 +786,6 @@ func (s *BatchImagePublicService) validateSubmitRequest(req BatchImageSubmitRequ
 	req.ImageSize = strings.TrimSpace(req.ImageSize)
 	if req.Model == "" {
 		return req, ErrBatchImageInvalidModel
-	}
-	if req.TaskName == "" {
-		req.TaskName = defaultBatchImageTaskName(time.Now())
 	}
 	if len(req.TaskName) > 255 {
 		req.TaskName = truncateBatchImageMessage(req.TaskName, 255)
