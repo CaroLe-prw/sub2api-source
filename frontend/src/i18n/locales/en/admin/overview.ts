@@ -1403,7 +1403,9 @@ export default {
         free: 'Free Fast',
         freeHint: 'Fast requests in this group still use the priority tier, but customers are charged the equivalent Standard price.',
         siwcEstimateCacheWrite: 'SIWC Cache Write Estimate',
-        siwcEstimateCacheWriteHint: 'When enabled, SIWC (ChatGPT Plan) requests in this group estimate uncached input as cache writes in 128-token blocks and bill them as cache writes. When disabled, usage follows upstream-reported values.'
+        siwcEstimateCacheWriteHint: 'When enabled, SIWC (ChatGPT Plan) requests in this group estimate uncached input as cache writes in 128-token blocks and bill them as cache writes. When disabled, usage follows upstream-reported values.',
+        cacheWriteAsRead: 'Count Cache Writes as Cache Reads',
+        cacheWriteAsReadHint: 'When enabled, cache write tokens reported by OpenAI API key accounts in this group are recorded and billed as cache reads. Usage returned to clients is unchanged. Disabled by default.'
       },
       invalidRequestFallback: {
         title: 'Invalid Request Fallback Group',

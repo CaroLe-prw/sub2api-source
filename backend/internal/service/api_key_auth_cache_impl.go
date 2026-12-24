@@ -14,7 +14,7 @@ import (
 	"github.com/dgraph-io/ristretto"
 )
 
-const apiKeyAuthSnapshotVersion = 32 // v32: group image_price_8k
+const apiKeyAuthSnapshotVersion = 33 // v33: group cache_write_as_read
 
 type apiKeyAuthCacheConfig struct {
 	l1Size        int
@@ -434,6 +434,7 @@ func (s *APIKeyService) snapshotFromAPIKey(ctx context.Context, apiKey *APIKey) 
 			ForceOpenAIUltrafast:            apiKey.Group.ForceOpenAIUltrafast,
 			FreeOpenAIFast:                  apiKey.Group.FreeOpenAIFast,
 			SIWCEstimateCacheWrite:          apiKey.Group.SIWCEstimateCacheWrite,
+			CacheWriteAsRead:                apiKey.Group.CacheWriteAsRead,
 			DefaultMappedModel:              apiKey.Group.DefaultMappedModel,
 			MessagesDispatchModelConfig:     apiKey.Group.MessagesDispatchModelConfig,
 			ModelAllowlist:                  apiKey.Group.ModelAllowlist,
@@ -547,6 +548,7 @@ func (s *APIKeyService) snapshotToAPIKey(key string, snapshot *APIKeyAuthSnapsho
 			ForceOpenAIUltrafast:            snapshot.Group.ForceOpenAIUltrafast,
 			FreeOpenAIFast:                  snapshot.Group.FreeOpenAIFast,
 			SIWCEstimateCacheWrite:          snapshot.Group.SIWCEstimateCacheWrite,
+			CacheWriteAsRead:                snapshot.Group.CacheWriteAsRead,
 			DefaultMappedModel:              snapshot.Group.DefaultMappedModel,
 			MessagesDispatchModelConfig:     snapshot.Group.MessagesDispatchModelConfig,
 			ModelAllowlist:                  snapshot.Group.ModelAllowlist,

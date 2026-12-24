@@ -1217,16 +1217,20 @@ func init() {
 	groupDescSiwcEstimateCacheWrite := groupFields[58].Descriptor()
 	// group.DefaultSiwcEstimateCacheWrite holds the default value on creation for the siwc_estimate_cache_write field.
 	group.DefaultSiwcEstimateCacheWrite = groupDescSiwcEstimateCacheWrite.Default.(bool)
+	// groupDescCacheWriteAsRead is the schema descriptor for cache_write_as_read field.
+	groupDescCacheWriteAsRead := groupFields[59].Descriptor()
+	// group.DefaultCacheWriteAsRead holds the default value on creation for the cache_write_as_read field.
+	group.DefaultCacheWriteAsRead = groupDescCacheWriteAsRead.Default.(bool)
 	// groupDescRequireOauthOnly is the schema descriptor for require_oauth_only field.
-	groupDescRequireOauthOnly := groupFields[59].Descriptor()
+	groupDescRequireOauthOnly := groupFields[60].Descriptor()
 	// group.DefaultRequireOauthOnly holds the default value on creation for the require_oauth_only field.
 	group.DefaultRequireOauthOnly = groupDescRequireOauthOnly.Default.(bool)
 	// groupDescRequirePrivacySet is the schema descriptor for require_privacy_set field.
-	groupDescRequirePrivacySet := groupFields[60].Descriptor()
+	groupDescRequirePrivacySet := groupFields[61].Descriptor()
 	// group.DefaultRequirePrivacySet holds the default value on creation for the require_privacy_set field.
 	group.DefaultRequirePrivacySet = groupDescRequirePrivacySet.Default.(bool)
 	// groupDescCandyTestIntervalSeconds is the schema descriptor for candy_test_interval_seconds field.
-	groupDescCandyTestIntervalSeconds := groupFields[61].Descriptor()
+	groupDescCandyTestIntervalSeconds := groupFields[62].Descriptor()
 	// group.DefaultCandyTestIntervalSeconds holds the default value on creation for the candy_test_interval_seconds field.
 	group.DefaultCandyTestIntervalSeconds = groupDescCandyTestIntervalSeconds.Default.(int)
 	// group.CandyTestIntervalSecondsValidator is a validator for the "candy_test_interval_seconds" field. It is called by the builders before save.
@@ -1246,65 +1250,65 @@ func init() {
 		}
 	}()
 	// groupDescCandyTestReasoningEffort is the schema descriptor for candy_test_reasoning_effort field.
-	groupDescCandyTestReasoningEffort := groupFields[62].Descriptor()
+	groupDescCandyTestReasoningEffort := groupFields[63].Descriptor()
 	// group.DefaultCandyTestReasoningEffort holds the default value on creation for the candy_test_reasoning_effort field.
 	group.DefaultCandyTestReasoningEffort = groupDescCandyTestReasoningEffort.Default.(string)
 	// group.CandyTestReasoningEffortValidator is a validator for the "candy_test_reasoning_effort" field. It is called by the builders before save.
 	group.CandyTestReasoningEffortValidator = groupDescCandyTestReasoningEffort.Validators[0].(func(string) error)
 	// groupDescCandyTestModel is the schema descriptor for candy_test_model field.
-	groupDescCandyTestModel := groupFields[63].Descriptor()
+	groupDescCandyTestModel := groupFields[64].Descriptor()
 	// group.DefaultCandyTestModel holds the default value on creation for the candy_test_model field.
 	group.DefaultCandyTestModel = groupDescCandyTestModel.Default.(string)
 	// group.CandyTestModelValidator is a validator for the "candy_test_model" field. It is called by the builders before save.
 	group.CandyTestModelValidator = groupDescCandyTestModel.Validators[0].(func(string) error)
 	// groupDescDefaultMappedModel is the schema descriptor for default_mapped_model field.
-	groupDescDefaultMappedModel := groupFields[64].Descriptor()
+	groupDescDefaultMappedModel := groupFields[65].Descriptor()
 	// group.DefaultDefaultMappedModel holds the default value on creation for the default_mapped_model field.
 	group.DefaultDefaultMappedModel = groupDescDefaultMappedModel.Default.(string)
 	// group.DefaultMappedModelValidator is a validator for the "default_mapped_model" field. It is called by the builders before save.
 	group.DefaultMappedModelValidator = groupDescDefaultMappedModel.Validators[0].(func(string) error)
 	// groupDescMessagesDispatchModelConfig is the schema descriptor for messages_dispatch_model_config field.
-	groupDescMessagesDispatchModelConfig := groupFields[65].Descriptor()
+	groupDescMessagesDispatchModelConfig := groupFields[66].Descriptor()
 	// group.DefaultMessagesDispatchModelConfig holds the default value on creation for the messages_dispatch_model_config field.
 	group.DefaultMessagesDispatchModelConfig = groupDescMessagesDispatchModelConfig.Default.(domain.OpenAIMessagesDispatchModelConfig)
 	// groupDescModelAllowlist is the schema descriptor for model_allowlist field.
-	groupDescModelAllowlist := groupFields[66].Descriptor()
+	groupDescModelAllowlist := groupFields[67].Descriptor()
 	// group.DefaultModelAllowlist holds the default value on creation for the model_allowlist field.
 	group.DefaultModelAllowlist = groupDescModelAllowlist.Default.(domain.GroupModelAllowlist)
 	// groupDescCodexModelsManifestConfig is the schema descriptor for codex_models_manifest_config field.
-	groupDescCodexModelsManifestConfig := groupFields[67].Descriptor()
+	groupDescCodexModelsManifestConfig := groupFields[68].Descriptor()
 	// group.DefaultCodexModelsManifestConfig holds the default value on creation for the codex_models_manifest_config field.
 	group.DefaultCodexModelsManifestConfig = groupDescCodexModelsManifestConfig.Default.(domain.GroupCodexModelsManifestConfig)
 	// groupDescRpmLimit is the schema descriptor for rpm_limit field.
-	groupDescRpmLimit := groupFields[68].Descriptor()
+	groupDescRpmLimit := groupFields[69].Descriptor()
 	// group.DefaultRpmLimit holds the default value on creation for the rpm_limit field.
 	group.DefaultRpmLimit = groupDescRpmLimit.Default.(int)
 	// groupDescMaxReasoningEffort is the schema descriptor for max_reasoning_effort field.
-	groupDescMaxReasoningEffort := groupFields[69].Descriptor()
+	groupDescMaxReasoningEffort := groupFields[70].Descriptor()
 	// group.DefaultMaxReasoningEffort holds the default value on creation for the max_reasoning_effort field.
 	group.DefaultMaxReasoningEffort = groupDescMaxReasoningEffort.Default.(string)
 	// group.MaxReasoningEffortValidator is a validator for the "max_reasoning_effort" field. It is called by the builders before save.
 	group.MaxReasoningEffortValidator = groupDescMaxReasoningEffort.Validators[0].(func(string) error)
 	// groupDescMaxReasoningEffortOverLimit is the schema descriptor for max_reasoning_effort_over_limit field.
-	groupDescMaxReasoningEffortOverLimit := groupFields[70].Descriptor()
+	groupDescMaxReasoningEffortOverLimit := groupFields[71].Descriptor()
 	// group.DefaultMaxReasoningEffortOverLimit holds the default value on creation for the max_reasoning_effort_over_limit field.
 	group.DefaultMaxReasoningEffortOverLimit = groupDescMaxReasoningEffortOverLimit.Default.(string)
 	// group.MaxReasoningEffortOverLimitValidator is a validator for the "max_reasoning_effort_over_limit" field. It is called by the builders before save.
 	group.MaxReasoningEffortOverLimitValidator = groupDescMaxReasoningEffortOverLimit.Validators[0].(func(string) error)
 	// groupDescReasoningEffortMappings is the schema descriptor for reasoning_effort_mappings field.
-	groupDescReasoningEffortMappings := groupFields[71].Descriptor()
+	groupDescReasoningEffortMappings := groupFields[72].Descriptor()
 	// group.DefaultReasoningEffortMappings holds the default value on creation for the reasoning_effort_mappings field.
 	group.DefaultReasoningEffortMappings = groupDescReasoningEffortMappings.Default.([]domain.ReasoningEffortMapping)
 	// groupDescProfitControlEnabled is the schema descriptor for profit_control_enabled field.
-	groupDescProfitControlEnabled := groupFields[72].Descriptor()
+	groupDescProfitControlEnabled := groupFields[73].Descriptor()
 	// group.DefaultProfitControlEnabled holds the default value on creation for the profit_control_enabled field.
 	group.DefaultProfitControlEnabled = groupDescProfitControlEnabled.Default.(bool)
 	// groupDescProfitMinMargin is the schema descriptor for profit_min_margin field.
-	groupDescProfitMinMargin := groupFields[73].Descriptor()
+	groupDescProfitMinMargin := groupFields[74].Descriptor()
 	// group.DefaultProfitMinMargin holds the default value on creation for the profit_min_margin field.
 	group.DefaultProfitMinMargin = groupDescProfitMinMargin.Default.(float64)
 	// groupDescProfitSafetyBuffer is the schema descriptor for profit_safety_buffer field.
-	groupDescProfitSafetyBuffer := groupFields[74].Descriptor()
+	groupDescProfitSafetyBuffer := groupFields[75].Descriptor()
 	// group.DefaultProfitSafetyBuffer holds the default value on creation for the profit_safety_buffer field.
 	group.DefaultProfitSafetyBuffer = groupDescProfitSafetyBuffer.Default.(float64)
 	idempotencyrecordMixin := schema.IdempotencyRecord{}.Mixin()

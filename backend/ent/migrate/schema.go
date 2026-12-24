@@ -968,6 +968,7 @@ var (
 		{Name: "force_openai_ultrafast", Type: field.TypeBool, Default: false},
 		{Name: "free_openai_fast", Type: field.TypeBool, Default: false},
 		{Name: "siwc_estimate_cache_write", Type: field.TypeBool, Default: false},
+		{Name: "cache_write_as_read", Type: field.TypeBool, Default: false},
 		{Name: "require_oauth_only", Type: field.TypeBool, Default: false},
 		{Name: "require_privacy_set", Type: field.TypeBool, Default: false},
 		{Name: "candy_test_interval_seconds", Type: field.TypeInt, Default: 0},

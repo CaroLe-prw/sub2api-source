@@ -1401,7 +1401,9 @@ export default {
         free: '免费 Fast',
         freeHint: '该分组的 Fast 请求仍使用 priority 档位，但客户实际费用按同一请求的 Standard 价格计算。',
         siwcEstimateCacheWrite: 'SIWC 缓存写入估算',
-        siwcEstimateCacheWriteHint: '开启后，此分组的 SIWC（ChatGPT Plan）请求会将未命中缓存的输入按 128 Token 为单位估算为缓存写入并按缓存写入计费；关闭时按上游真实用量统计。'
+        siwcEstimateCacheWriteHint: '开启后，此分组的 SIWC（ChatGPT Plan）请求会将未命中缓存的输入按 128 Token 为单位估算为缓存写入并按缓存写入计费；关闭时按上游真实用量统计。',
+        cacheWriteAsRead: '缓存写入计入缓存读取',
+        cacheWriteAsReadHint: '开启后，此分组中 OpenAI API Key 账号上报的缓存写入 Token 会并入缓存读取，并按缓存读取价格计费和记录；返回给客户端的用量不变。默认关闭。'
       },
       invalidRequestFallback: {
         title: '无效请求兜底分组',

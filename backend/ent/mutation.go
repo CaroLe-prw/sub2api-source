@@ -22366,6 +22366,7 @@ type GroupMutation struct {
 	force_openai_ultrafast                  *bool
 	free_openai_fast                        *bool
 	siwc_estimate_cache_write               *bool
+	cache_write_as_read                     *bool
 	require_oauth_only                      *bool
 	require_privacy_set                     *bool
 	candy_test_interval_seconds             *int
@@ -25635,6 +25636,42 @@ func (m *GroupMutation) ResetSiwcEstimateCacheWrite() {
 	m.siwc_estimate_cache_write = nil
 }
 
+// SetCacheWriteAsRead sets the "cache_write_as_read" field.
+func (m *GroupMutation) SetCacheWriteAsRead(b bool) {
+	m.cache_write_as_read = &b
+}
+
+// CacheWriteAsRead returns the value of the "cache_write_as_read" field in the mutation.
+func (m *GroupMutation) CacheWriteAsRead() (r bool, exists bool) {
+	v := m.cache_write_as_read
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCacheWriteAsRead returns the old "cache_write_as_read" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldCacheWriteAsRead(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCacheWriteAsRead is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCacheWriteAsRead requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCacheWriteAsRead: %w", err)
+	}
+	return oldValue.CacheWriteAsRead, nil
+}
+
+// ResetCacheWriteAsRead resets all changes to the "cache_write_as_read" field.
+func (m *GroupMutation) ResetCacheWriteAsRead() {
+	m.cache_write_as_read = nil
+}
+
 // SetRequireOauthOnly sets the "require_oauth_only" field.
 func (m *GroupMutation) SetRequireOauthOnly(b bool) {
 	m.require_oauth_only = &b
@@ -26664,7 +26701,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 78)
+	fields := make([]string, 0, 79)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26851,6 +26888,9 @@ func (m *GroupMutation) Fields() []string {
 	if m.siwc_estimate_cache_write != nil {
 		fields = append(fields, group.FieldSiwcEstimateCacheWrite)
 	}
+	if m.cache_write_as_read != nil {
+		fields = append(fields, group.FieldCacheWriteAsRead)
+	}
 	if m.require_oauth_only != nil {
 		fields = append(fields, group.FieldRequireOauthOnly)
 	}
@@ -27031,6 +27071,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.FreeOpenaiFast()
 	case group.FieldSiwcEstimateCacheWrite:
 		return m.SiwcEstimateCacheWrite()
+	case group.FieldCacheWriteAsRead:
+		return m.CacheWriteAsRead()
 	case group.FieldRequireOauthOnly:
 		return m.RequireOauthOnly()
 	case group.FieldRequirePrivacySet:
@@ -27196,6 +27238,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldFreeOpenaiFast(ctx)
 	case group.FieldSiwcEstimateCacheWrite:
 		return m.OldSiwcEstimateCacheWrite(ctx)
+	case group.FieldCacheWriteAsRead:
+		return m.OldCacheWriteAsRead(ctx)
 	case group.FieldRequireOauthOnly:
 		return m.OldRequireOauthOnly(ctx)
 	case group.FieldRequirePrivacySet:
@@ -27670,6 +27714,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSiwcEstimateCacheWrite(v)
+		return nil
+	case group.FieldCacheWriteAsRead:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCacheWriteAsRead(v)
 		return nil
 	case group.FieldRequireOauthOnly:
 		v, ok := value.(bool)
@@ -28533,6 +28584,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldSiwcEstimateCacheWrite:
 		m.ResetSiwcEstimateCacheWrite()
+		return nil
+	case group.FieldCacheWriteAsRead:
+		m.ResetCacheWriteAsRead()
 		return nil
 	case group.FieldRequireOauthOnly:
 		m.ResetRequireOauthOnly()

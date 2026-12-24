@@ -140,6 +140,8 @@ const (
 	FieldFreeOpenaiFast = "free_openai_fast"
 	// FieldSiwcEstimateCacheWrite holds the string denoting the siwc_estimate_cache_write field in the database.
 	FieldSiwcEstimateCacheWrite = "siwc_estimate_cache_write"
+	// FieldCacheWriteAsRead holds the string denoting the cache_write_as_read field in the database.
+	FieldCacheWriteAsRead = "cache_write_as_read"
 	// FieldRequireOauthOnly holds the string denoting the require_oauth_only field in the database.
 	FieldRequireOauthOnly = "require_oauth_only"
 	// FieldRequirePrivacySet holds the string denoting the require_privacy_set field in the database.
@@ -309,6 +311,7 @@ var Columns = []string{
 	FieldForceOpenaiUltrafast,
 	FieldFreeOpenaiFast,
 	FieldSiwcEstimateCacheWrite,
+	FieldCacheWriteAsRead,
 	FieldRequireOauthOnly,
 	FieldRequirePrivacySet,
 	FieldCandyTestIntervalSeconds,
@@ -452,6 +455,8 @@ var (
 	DefaultFreeOpenaiFast bool
 	// DefaultSiwcEstimateCacheWrite holds the default value on creation for the "siwc_estimate_cache_write" field.
 	DefaultSiwcEstimateCacheWrite bool
+	// DefaultCacheWriteAsRead holds the default value on creation for the "cache_write_as_read" field.
+	DefaultCacheWriteAsRead bool
 	// DefaultRequireOauthOnly holds the default value on creation for the "require_oauth_only" field.
 	DefaultRequireOauthOnly bool
 	// DefaultRequirePrivacySet holds the default value on creation for the "require_privacy_set" field.
@@ -779,6 +784,11 @@ func ByFreeOpenaiFast(opts ...sql.OrderTermOption) OrderOption {
 // BySiwcEstimateCacheWrite orders the results by the siwc_estimate_cache_write field.
 func BySiwcEstimateCacheWrite(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSiwcEstimateCacheWrite, opts...).ToFunc()
+}
+
+// ByCacheWriteAsRead orders the results by the cache_write_as_read field.
+func ByCacheWriteAsRead(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCacheWriteAsRead, opts...).ToFunc()
 }
 
 // ByRequireOauthOnly orders the results by the require_oauth_only field.

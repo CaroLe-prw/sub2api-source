@@ -842,6 +842,20 @@ func (_c *GroupCreate) SetNillableSiwcEstimateCacheWrite(v *bool) *GroupCreate {
 	return _c
 }
 
+// SetCacheWriteAsRead sets the "cache_write_as_read" field.
+func (_c *GroupCreate) SetCacheWriteAsRead(v bool) *GroupCreate {
+	_c.mutation.SetCacheWriteAsRead(v)
+	return _c
+}
+
+// SetNillableCacheWriteAsRead sets the "cache_write_as_read" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableCacheWriteAsRead(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetCacheWriteAsRead(*v)
+	}
+	return _c
+}
+
 // SetRequireOauthOnly sets the "require_oauth_only" field.
 func (_c *GroupCreate) SetRequireOauthOnly(v bool) *GroupCreate {
 	_c.mutation.SetRequireOauthOnly(v)
@@ -1335,6 +1349,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultSiwcEstimateCacheWrite
 		_c.mutation.SetSiwcEstimateCacheWrite(v)
 	}
+	if _, ok := _c.mutation.CacheWriteAsRead(); !ok {
+		v := group.DefaultCacheWriteAsRead
+		_c.mutation.SetCacheWriteAsRead(v)
+	}
 	if _, ok := _c.mutation.RequireOauthOnly(); !ok {
 		v := group.DefaultRequireOauthOnly
 		_c.mutation.SetRequireOauthOnly(v)
@@ -1574,6 +1592,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.SiwcEstimateCacheWrite(); !ok {
 		return &ValidationError{Name: "siwc_estimate_cache_write", err: errors.New(`ent: missing required field "Group.siwc_estimate_cache_write"`)}
+	}
+	if _, ok := _c.mutation.CacheWriteAsRead(); !ok {
+		return &ValidationError{Name: "cache_write_as_read", err: errors.New(`ent: missing required field "Group.cache_write_as_read"`)}
 	}
 	if _, ok := _c.mutation.RequireOauthOnly(); !ok {
 		return &ValidationError{Name: "require_oauth_only", err: errors.New(`ent: missing required field "Group.require_oauth_only"`)}
@@ -1927,6 +1948,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SiwcEstimateCacheWrite(); ok {
 		_spec.SetField(group.FieldSiwcEstimateCacheWrite, field.TypeBool, value)
 		_node.SiwcEstimateCacheWrite = value
+	}
+	if value, ok := _c.mutation.CacheWriteAsRead(); ok {
+		_spec.SetField(group.FieldCacheWriteAsRead, field.TypeBool, value)
+		_node.CacheWriteAsRead = value
 	}
 	if value, ok := _c.mutation.RequireOauthOnly(); ok {
 		_spec.SetField(group.FieldRequireOauthOnly, field.TypeBool, value)
@@ -3165,6 +3190,18 @@ func (u *GroupUpsert) SetSiwcEstimateCacheWrite(v bool) *GroupUpsert {
 // UpdateSiwcEstimateCacheWrite sets the "siwc_estimate_cache_write" field to the value that was provided on create.
 func (u *GroupUpsert) UpdateSiwcEstimateCacheWrite() *GroupUpsert {
 	u.SetExcluded(group.FieldSiwcEstimateCacheWrite)
+	return u
+}
+
+// SetCacheWriteAsRead sets the "cache_write_as_read" field.
+func (u *GroupUpsert) SetCacheWriteAsRead(v bool) *GroupUpsert {
+	u.Set(group.FieldCacheWriteAsRead, v)
+	return u
+}
+
+// UpdateCacheWriteAsRead sets the "cache_write_as_read" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateCacheWriteAsRead() *GroupUpsert {
+	u.SetExcluded(group.FieldCacheWriteAsRead)
 	return u
 }
 
@@ -4619,6 +4656,20 @@ func (u *GroupUpsertOne) SetSiwcEstimateCacheWrite(v bool) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateSiwcEstimateCacheWrite() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateSiwcEstimateCacheWrite()
+	})
+}
+
+// SetCacheWriteAsRead sets the "cache_write_as_read" field.
+func (u *GroupUpsertOne) SetCacheWriteAsRead(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetCacheWriteAsRead(v)
+	})
+}
+
+// UpdateCacheWriteAsRead sets the "cache_write_as_read" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateCacheWriteAsRead() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateCacheWriteAsRead()
 	})
 }
 
@@ -6275,6 +6326,20 @@ func (u *GroupUpsertBulk) SetSiwcEstimateCacheWrite(v bool) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateSiwcEstimateCacheWrite() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateSiwcEstimateCacheWrite()
+	})
+}
+
+// SetCacheWriteAsRead sets the "cache_write_as_read" field.
+func (u *GroupUpsertBulk) SetCacheWriteAsRead(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetCacheWriteAsRead(v)
+	})
+}
+
+// UpdateCacheWriteAsRead sets the "cache_write_as_read" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateCacheWriteAsRead() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateCacheWriteAsRead()
 	})
 }
 

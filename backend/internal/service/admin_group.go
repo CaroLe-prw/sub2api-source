@@ -403,6 +403,7 @@ func sanitizeGroupOpenAIFast(group *Group) {
 			group.ForceOpenAIUltrafast = false
 			group.FreeOpenAIFast = false
 			group.SIWCEstimateCacheWrite = false
+			group.CacheWriteAsRead = false
 		}
 	}
 }
@@ -694,6 +695,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		ForceOpenAIUltrafast:            input.ForceOpenAIUltrafast,
 		FreeOpenAIFast:                  input.FreeOpenAIFast,
 		SIWCEstimateCacheWrite:          input.SIWCEstimateCacheWrite,
+		CacheWriteAsRead:                input.CacheWriteAsRead,
 		RequireOAuthOnly:                input.RequireOAuthOnly,
 		RequirePrivacySet:               input.RequirePrivacySet,
 		DefaultMappedModel:              input.DefaultMappedModel,
@@ -1128,6 +1130,9 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	}
 	if input.SIWCEstimateCacheWrite != nil {
 		group.SIWCEstimateCacheWrite = *input.SIWCEstimateCacheWrite
+	}
+	if input.CacheWriteAsRead != nil {
+		group.CacheWriteAsRead = *input.CacheWriteAsRead
 	}
 	if input.RequireOAuthOnly != nil {
 		group.RequireOAuthOnly = *input.RequireOAuthOnly
