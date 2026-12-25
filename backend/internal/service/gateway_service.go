@@ -916,7 +916,7 @@ func (e *UpstreamFailoverError) AllowsOneSameAccountRetryBeforeSwitch() bool {
 	if e == nil || !e.ExplicitUpstreamResponse || !e.ShouldRetryNextAccount() {
 		return false
 	}
-	if e.IsCredentialFailure() || e.ForceCacheBilling {
+	if e.IsCredentialFailure() || e.ForceCacheBilling || e.Reason == openAISIWCQuotaExhaustedReason {
 		return false
 	}
 	if e.RequestScopedTransient && !openAICapacityShedAllowsSameAccountRetry(e.UpstreamRetryAfter) {

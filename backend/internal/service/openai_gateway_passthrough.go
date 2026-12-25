@@ -914,7 +914,7 @@ func shouldFailoverOpenAIPassthroughResponse(account *Account, statusCode int, r
 	if isSIWCEligibilityRejection(account, statusCode, responseBody) {
 		return false
 	}
-	// Route wrapped quota errors through the same terminal decision as a native 429.
+	// Route wrapped SIWC quota errors through the same failover path as a native 429.
 	if account.IsSIWCEnabled() && IsOpenAISubscriptionQuotaError(responseBody) {
 		return true
 	}

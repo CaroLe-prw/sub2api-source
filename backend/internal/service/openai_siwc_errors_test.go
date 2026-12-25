@@ -26,7 +26,7 @@ func TestIsOpenAISubscriptionQuotaErrorRecognizesSIWCUsageLimit(t *testing.T) {
 	require.False(t, IsOpenAISubscriptionQuotaError([]byte(`{"error":{"message":"usage_limit_reached"}}`)))
 }
 
-func TestSIWCUsageLimitStopsAllRetries(t *testing.T) {
+func TestSIWCUsageLimitSwitchesWithoutSameAccountRetry(t *testing.T) {
 	account := &Account{
 		Platform: PlatformOpenAI,
 		Type:     AccountTypeOAuth,
@@ -38,12 +38,26 @@ func TestSIWCUsageLimitStopsAllRetries(t *testing.T) {
 	)
 
 	require.Equal(t, http.StatusTooManyRequests, err.StatusCode)
-	require.Equal(t, NextAccountStop, err.NextAccountAction)
-	require.False(t, err.ShouldRetryNextAccount())
+	require.Equal(t, NextAccountRetry, err.NextAccountAction)
+	require.True(t, err.ShouldRetryNextAccount())
 	require.False(t, err.AllowsOneSameAccountRetryBeforeSwitch())
 	require.False(t, err.RetryableOnSameAccount)
 	require.False(t, err.RetryableOnSameAccountIfNoOtherAccount)
 	require.Equal(t, http.StatusTooManyRequests, err.ClientStatusCode)
+}
+
+func TestSIWCQuotaWithBillableUsageDoesNotReplay(t *testing.T) {
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
+	account := &Account{ID: 42, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Extra: map[string]any{OpenAISIWCEnabledKey: true}}
+	payload := []byte(`{"type":"response.failed","response":{"error":{"code":"usage_limit_reached"},"usage":{"input_tokens":12,"output_tokens":1}}}`)
+	svc := &OpenAIGatewayService{}
+	failure := svc.newOpenAIStreamFailoverError(c, account, true, "", payload, "limit reached")
+
+	require.True(t, svc.isOpenAIAccountRuntimeBlocked(account))
+	require.True(t, failure.BillingExposurePossible)
+	require.False(t, failure.ShouldRetryNextAccount())
+	require.False(t, failure.AllowsOneSameAccountRetryBeforeSwitch())
 }
 
 const siwcQuotaTestMessage = "The ChatGPT user has reached their Subscription Sharing usage limit. Ask the user to try again after their usage limit resets or use an API key instead."
@@ -66,7 +80,7 @@ func TestSIWCQuotaDiagnosticOnlyMatchesExactErrors(t *testing.T) {
 	}
 }
 
-func TestSIWCQuotaBlocksSchedulingAndReturns429(t *testing.T) {
+func TestSIWCQuotaBlocksSchedulingAndAllowsFailover(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		status int
@@ -105,7 +119,7 @@ func TestSIWCQuotaBlocksSchedulingAndReturns429(t *testing.T) {
 			}
 			require.Equal(t, 429, failure.StatusCode)
 			require.True(t, IsOpenAISubscriptionQuotaError(failure.ResponseBody))
-			require.False(t, failure.ShouldRetryNextAccount())
+			require.True(t, failure.ShouldRetryNextAccount())
 			require.False(t, failure.RetryableOnSameAccount)
 			require.False(t, failure.AllowsOneSameAccountRetryBeforeSwitch())
 			require.True(t, svc.isOpenAIAccountRuntimeBlocked(a))

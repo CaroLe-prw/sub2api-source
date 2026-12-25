@@ -600,6 +600,8 @@ func openAIUsageLimitReset(e gjson.Result) (time.Time, bool) {
 	return time.Time{}, false
 }
 
+const openAISIWCQuotaExhaustedReason GatewayFailureReason = "siwc_quota_exhausted"
+
 func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHeaders(
 	account *Account,
 	model string,
@@ -613,11 +615,12 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 	retryableOnSameAccountIfNoOtherAccountValues ...bool,
 ) *UpstreamFailoverError {
 	if account.IsSIWCEnabled() && IsOpenAISubscriptionQuotaError(responseBody) {
-		// A Subscription Sharing quota failure ends this request, including
-		// the generic one-shot retry normally allowed before switching.
+		// The account is blocked until reset. Skip the ordinary 429 retry
+		// and let the scheduler select another eligible account immediately.
 		return &UpstreamFailoverError{
 			StatusCode: http.StatusTooManyRequests, ResponseHeaders: responseHeaders.Clone(), ResponseBody: responseBody,
-			ExplicitUpstreamResponse: true, Scope: GatewayFailureScopeAccount, NextAccountAction: NextAccountStop,
+			ExplicitUpstreamResponse: true, Scope: GatewayFailureScopeAccount, NextAccountAction: NextAccountRetry,
+			Reason:           openAISIWCQuotaExhaustedReason,
 			ClientStatusCode: http.StatusTooManyRequests,
 			ClientMessage:    "当前账号额度已用完，请等待额度恢复后重试。",
 		}
