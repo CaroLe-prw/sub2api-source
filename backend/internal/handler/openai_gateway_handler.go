@@ -26,7 +26,6 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openaivideo"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/responsediag"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -316,10 +315,9 @@ func wrapUsageRecordTaskContext(parent context.Context, task service.UsageRecord
 		done = service.InflightReservationFromContext(parent).Acquire()
 	}
 	requestContext := usageRecordContext(parent, context.Background())
-	snapshot := responsediag.StorageSnapshot(parent)
 	return func(ctx context.Context) {
 		defer done()
-		task(responsediag.WithSnapshot(usageRecordContext(requestContext, ctx), snapshot))
+		task(usageRecordContext(requestContext, ctx))
 	}, done
 }
 

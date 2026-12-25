@@ -60,7 +60,9 @@ type OpsCleanupService struct {
 	stopped   bool
 	effective opsCleanupEffectiveConfig
 
-	warnNoRedisOnce sync.Once
+	warnNoRedisOnce  sync.Once
+	diagnosticCancel context.CancelFunc
+	diagnosticDone   chan struct{}
 }
 
 type opsCleanupEffectiveConfig struct {
@@ -93,17 +95,25 @@ func (s *OpsCleanupService) Start() {
 	if s == nil {
 		return
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.started || s.stopped {
+		return
+	}
+	if s.db != nil && s.diagnosticCancel == nil {
+		ctx, cancel := context.WithCancel(context.Background())
+		s.diagnosticCancel = cancel
+		s.diagnosticDone = make(chan struct{})
+		go func() {
+			defer close(s.diagnosticDone)
+			cleanupLegacyDiagnostics(ctx, s.db)
+		}()
+	}
 	if s.cfg != nil && !s.cfg.Ops.Enabled {
 		return
 	}
 	if s.opsRepo == nil || s.db == nil {
 		logger.LegacyPrintf("service.ops_cleanup", "[OpsCleanup] not started (missing deps)")
-		return
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.started || s.stopped {
 		return
 	}
 	s.started = true
@@ -123,6 +133,14 @@ func (s *OpsCleanupService) Stop() {
 		return
 	}
 	s.stopped = true
+	if s.diagnosticCancel != nil {
+		s.diagnosticCancel()
+		select {
+		case <-s.diagnosticDone:
+		case <-time.After(opsCleanupCronStopTimeout):
+			logger.LegacyPrintf("service.ops_cleanup", "[OpsCleanup] diagnostic cleanup stop timed out")
+		}
+	}
 	s.stopCronLocked()
 }
 

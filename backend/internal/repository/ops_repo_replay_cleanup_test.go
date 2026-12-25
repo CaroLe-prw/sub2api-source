@@ -10,6 +10,7 @@ import (
 
 func TestOpsErrorLogInsertDoesNotPersistRequestReplayFields(t *testing.T) {
 	disallowedColumns := []string{
+		"request_diagnostics",
 		"request_body",
 		"request_headers",
 		"request_body_truncated",
@@ -28,6 +29,7 @@ func TestOpsErrorLogInsertDoesNotPersistRequestReplayFields(t *testing.T) {
 
 	inputType := reflect.TypeOf(service.OpsInsertErrorLogInput{})
 	disallowedFields := []string{
+		"RequestDiagnosticsJSON",
 		"RequestBodyJSON",
 		"RequestBodyTruncated",
 		"RequestBodyBytes",

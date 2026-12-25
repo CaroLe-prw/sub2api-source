@@ -292,7 +292,7 @@ func responsesSubpathSuffix(rawPath string) string {
 // the chain can read it via GetInboundEndpoint.
 //
 // Apply this middleware to all gateway route groups.
-func InboundEndpointMiddleware(diagnosticLimits ...int) gin.HandlerFunc {
+func InboundEndpointMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := ""
 		if c.Request != nil && c.Request.URL != nil {
@@ -302,8 +302,6 @@ func InboundEndpointMiddleware(diagnosticLimits ...int) gin.HandlerFunc {
 			path = c.FullPath()
 		}
 		c.Set(ctxKeyInboundEndpoint, NormalizeInboundEndpoint(path))
-		startResponseDiagnostics(c, diagnosticLimits...)
-		defer logResponseStreamTiming(c)
 		c.Next()
 	}
 }

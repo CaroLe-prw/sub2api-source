@@ -709,8 +709,7 @@ type UsageLog struct {
 // AdminUsageLog 是管理员接口使用的 usage log DTO（包含管理员字段）。
 type AdminUsageLog struct {
 	// PriceCurrency labels the original quote, before user and account multipliers.
-	PriceCurrency       string          `json:"price_currency,omitempty"`
-	ResponseDiagnostics json.RawMessage `json:"response_diagnostics,omitempty"`
+	PriceCurrency string `json:"price_currency,omitempty"`
 	UsageLog
 
 	// UpstreamModel is the actual model sent to the upstream provider after mapping.

@@ -222,23 +222,3 @@ export const adminUsageAPI = {
 }
 
 export default adminUsageAPI
-
-export interface ResponseDiagnosticSide {
-  limit_bytes?: number
-  bytes: number
-  truncated: boolean
-  complete: boolean
-  status: string
-  json_documents: number
-  issues?: Array<{ kind: string; frame: number }>
-}
-export interface ResponseDiagnostics {
-  bodies_omitted?: boolean
-  summary: { upstream: string; downstream: string }
-  upstream?: ResponseDiagnosticSide
-  downstream: ResponseDiagnosticSide
-}
-export async function getResponseDiagnostics(id: number, signal?: AbortSignal): Promise<ResponseDiagnostics | null> {
-  const { data } = await apiClient.get<ResponseDiagnostics | null>(`/admin/usage/${id}/response`, { signal })
-  return data
-}

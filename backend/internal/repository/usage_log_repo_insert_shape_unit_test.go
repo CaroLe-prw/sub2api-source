@@ -143,3 +143,18 @@ func TestPrepareUsageLogInsert_UpstreamRequestIDArgWiring(t *testing.T) {
 
 	require.Contains(t, usageLogSelectColumns, "upstream_request_id")
 }
+
+func TestUsageLogQueriesOmitDiagnosticSnapshots(t *testing.T) {
+	log := &service.UsageLog{RequestID: "req-no-snapshot", APIKeyID: 2, Model: "test"}
+	prepared := prepareUsageLogInsert(log)
+	key := usageLogBatchKey(log.RequestID, log.APIKeyID)
+	batch, args := buildUsageLogBatchInsertQuery([]string{key}, map[string]usageLogInsertPrepared{key: prepared})
+	bestEffort, bestEffortArgs := buildUsageLogBestEffortInsertQuery([]usageLogInsertPrepared{prepared})
+
+	require.Len(t, args, len(usageLogInsertArgTypes)+1) // input_idx
+	require.Len(t, bestEffortArgs, len(usageLogInsertArgTypes))
+	require.Len(t, strings.Split(usageLogSelectColumns, ", "), len(usageLogInsertArgTypes)+1) // id
+	for _, query := range []string{usageLogSelectColumns, batch, bestEffort} {
+		require.NotContains(t, query, "response_diagnostics")
+	}
+}

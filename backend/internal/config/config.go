@@ -1210,12 +1210,10 @@ type GatewayConfig struct {
 	// ImageNonstreamKeepaliveInterval: 图片非流式 JSON keepalive 间隔（秒），0表示禁用
 	ImageNonstreamKeepaliveInterval int `mapstructure:"image_nonstream_keepalive_interval"`
 	// MaxLineSize: 上游 SSE 单行最大字节数（0使用默认值）
-	MaxLineSize int `mapstructure:"max_line_size"`
-	// Retained diagnostic bytes per side, separate from forwarding limits; 0 uses 1 MiB.
-	ResponseDiagnosticsMaxBodyBytes int   `mapstructure:"response_diagnostics_max_body_bytes"`
-	SSEQueueMaxBytes                int64 `mapstructure:"sse_queue_max_bytes"`
-	SSEEventMaxBytes                int64 `mapstructure:"sse_event_max_bytes"`
-	SSEEventMaxLines                int   `mapstructure:"sse_event_max_lines"`
+	MaxLineSize      int   `mapstructure:"max_line_size"`
+	SSEQueueMaxBytes int64 `mapstructure:"sse_queue_max_bytes"`
+	SSEEventMaxBytes int64 `mapstructure:"sse_event_max_bytes"`
+	SSEEventMaxLines int   `mapstructure:"sse_event_max_lines"`
 
 	// 是否记录上游错误响应体摘要（避免输出请求内容）
 	LogUpstreamErrorBody bool `mapstructure:"log_upstream_error_body"`
@@ -2839,7 +2837,6 @@ func setDefaults() {
 	viper.SetDefault("gateway.image_stream_keepalive_interval", 10)
 	viper.SetDefault("gateway.image_nonstream_keepalive_interval", 0)
 	viper.SetDefault("gateway.max_line_size", 500*1024*1024)
-	viper.SetDefault("gateway.response_diagnostics_max_body_bytes", 1024*1024)
 	viper.SetDefault("gateway.sse_queue_max_bytes", int64(8*1024*1024))
 	viper.SetDefault("gateway.sse_event_max_bytes", int64(0))
 	viper.SetDefault("gateway.sse_event_max_lines", 4096)
@@ -3957,9 +3954,6 @@ func (c *Config) Validate() error {
 	}
 	if c.Gateway.OpenAIScheduler.StickyEscapeErrorRate < 0 || c.Gateway.OpenAIScheduler.StickyEscapeErrorRate > 1 {
 		return fmt.Errorf("gateway.openai_scheduler.sticky_escape_error_rate must be between 0 and 1")
-	}
-	if limit := c.Gateway.ResponseDiagnosticsMaxBodyBytes; limit < 0 || limit > 16*1024*1024 || (limit > 0 && limit < 1024) {
-		return fmt.Errorf("gateway.response_diagnostics_max_body_bytes must be 0 (default 1 MiB) or between 1024 and 16777216 bytes")
 	}
 	if c.Gateway.MaxLineSize < 0 {
 		return fmt.Errorf("gateway.max_line_size must be non-negative")

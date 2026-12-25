@@ -14,8 +14,6 @@ const (
 	Label = "usage_log"
 	// FieldID holds the string denoting the id field in the database.
 	FieldID = "id"
-	// FieldResponseDiagnostics holds the string denoting the response_diagnostics field in the database.
-	FieldResponseDiagnostics = "response_diagnostics"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
 	// FieldAPIKeyID holds the string denoting the api_key_id field in the database.
@@ -166,7 +164,6 @@ const (
 // Columns holds all SQL columns for usagelog fields.
 var Columns = []string{
 	FieldID,
-	FieldResponseDiagnostics,
 	FieldUserID,
 	FieldAPIKeyID,
 	FieldAccountID,

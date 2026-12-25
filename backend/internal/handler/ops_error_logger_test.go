@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -2154,7 +2155,7 @@ func TestNormalizeOpsErrorType_KeepsGeminiInBandSignalTypes(t *testing.T) {
 	}
 }
 
-func TestOpsErrorLoggerMiddlewarePersistsRequestDiagnosticsOnlyForErrors(t *testing.T) {
+func TestOpsErrorLoggerMiddlewareOmitsRequestBodyOnErrors(t *testing.T) {
 	for _, status := range []int{http.StatusOK, http.StatusBadRequest} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			setupOpsErrorLogTestQueue(t, 2)
@@ -2174,11 +2175,11 @@ func TestOpsErrorLoggerMiddlewarePersistsRequestDiagnosticsOnlyForErrors(t *test
 			}
 			require.Equal(t, int64(1), OpsErrorLogQueueLength())
 			job := <-opsErrorLogQueue
-			require.NotNil(t, job.entry.RequestDiagnosticsJSON)
-			require.Contains(t, *job.entry.RequestDiagnosticsJSON, "hello")
-			require.NotContains(t, *job.entry.RequestDiagnosticsJSON, "client-secret")
 			require.Contains(t, job.entry.ErrorBody, "invalid content")
-			require.GreaterOrEqual(t, estimateOpsErrorLogJobBytes(job.entry), int64(len(*job.entry.RequestDiagnosticsJSON)))
+			encoded, err := json.Marshal(job.entry)
+			require.NoError(t, err)
+			require.NotContains(t, string(encoded), "hello")
+			require.NotContains(t, string(encoded), "client-secret")
 		})
 	}
 }
