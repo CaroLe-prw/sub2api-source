@@ -97,7 +97,6 @@ func normalizeSIWCBody(body []byte) ([]byte, error) {
 			kept = append(kept, raw)
 		}
 		if compactionTriggered {
-			kept = append(kept, siwcNativeCompactTailItem())
 			payload["context_management"] = []any{map[string]any{"type": "compaction", "compact_threshold": siwcNativeCompactThreshold}}
 			if _, hasTools := payload["tools"]; hasTools {
 				payload["tool_choice"] = "none"
@@ -241,12 +240,24 @@ func (s *OpenAIGatewayService) buildSIWCRequest(ctx context.Context, c *gin.Cont
 func (s *OpenAIGatewayService) forwardSIWC(ctx context.Context, c *gin.Context, account *Account, body []byte, start time.Time) (*OpenAIForwardResult, error) {
 	if suffix := openAIResponsesRequestPathSuffix(c); suffix != "" {
 		if suffix == "/compact" {
+			capped, err := capSIWCCompactionEffort(body, gjson.GetBytes(body, "model").String())
+			if err != nil {
+				return nil, err
+			}
+			body = capped
 			return s.forwardSIWCCompact(ctx, c, account, body, start)
 		}
 		return nil, infraerrors.BadRequest("OPENAI_SIWC_UNSUPPORTED_ENDPOINT", "SIWC supports /v1/responses and /v1/responses/compact only")
 	}
 	markSIWCCompactionTrigger(c, body)
 	reqModel := gjson.GetBytes(body, "model").String()
+	if isSIWCCompactionTrigger(c) {
+		capped, err := capSIWCCompactionEffort(body, reqModel)
+		if err != nil {
+			return nil, err
+		}
+		body = capped
+	}
 	mapped := normalizeOpenAIModelForUpstream(account, resolveOpenAIForwardModel(account, reqModel, ""))
 	upstream, err := sjson.SetBytes(body, "model", mapped)
 	if err != nil {

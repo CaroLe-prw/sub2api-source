@@ -555,6 +555,11 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthroughAttempt(
 			}
 			resp.Body = newGrokResponsesClientToolStreamBody(resp.Body, mapping, maxLineSize, s.cfg)
 		}
+		if account.IsSIWCEnabled() && shouldTimeSIWCCompaction(c) {
+			resp.Body = newSIWCCompactionTimingBody(resp.Body, startTime, func(timing siwcCompactionTiming) {
+				logger.FromContext(ctx).Info("openai_siwc.compaction_timing", timing.fields(account.ID, reasoningEffortValue)...)
+			})
+		}
 		if account.IsSIWCEnabled() && isSIWCCompactionTrigger(c) {
 			resp.Body = newSIWCCompactionStreamFilter(resp.Body)
 		}

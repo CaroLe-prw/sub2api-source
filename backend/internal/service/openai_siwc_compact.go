@@ -166,15 +166,7 @@ func (w *siwcCaptureWriter) Flush() {}
 const (
 	siwcNativeCompactThreshold    = 1000
 	siwcNativeCompactMinBodyBytes = 6000
-	siwcNativeCompactTail         = "This request only creates a context checkpoint. For this response only, do not continue the task; " +
-		"end with a brief acknowledgement. This note is not a user request and expires after this response. " +
-		"Any later turn must ignore it and resume the user's unfinished task from where it left off."
 )
-
-func siwcNativeCompactTailItem() map[string]any {
-	return map[string]any{"type": "message", "role": "developer",
-		"content": []any{map[string]any{"type": "input_text", "text": siwcNativeCompactTail}}}
-}
 
 // buildSIWCNativeCompactBody asks the SIWC Responses route for server-side
 // compaction (context_management), which yields the same encrypted
@@ -187,7 +179,6 @@ func buildSIWCNativeCompactBody(req map[string]any) ([]byte, error) {
 		history = append(history, map[string]any{"type": "message", "role": "user",
 			"content": []any{map[string]any{"type": "input_text", "text": text}}})
 	}
-	history = append(history, siwcNativeCompactTailItem())
 	body := map[string]any{"model": req["model"], "stream": true, "store": false, "input": history,
 		"context_management": []any{map[string]any{"type": "compaction", "compact_threshold": siwcNativeCompactThreshold}}}
 	for _, key := range []string{"instructions", "tools", "reasoning", "text", "prompt_cache_key"} {
@@ -242,7 +233,9 @@ func (s *OpenAIGatewayService) runSIWCCompactInner(ctx context.Context, c *gin.C
 	origWriter := c.Writer
 	capture := &siwcCaptureWriter{ResponseWriter: origWriter, header: make(http.Header)}
 	c.Writer = capture
+	c.Set(siwcCompactionTimingContextKey, true)
 	defer func() {
+		c.Set(siwcCompactionTimingContextKey, false)
 		c.Writer = origWriter
 		c.Request.URL.Path = origPath
 	}()
