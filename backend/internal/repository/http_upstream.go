@@ -1607,6 +1607,7 @@ func decompressResponseBody(resp *http.Response) {
 	resp.Header.Del("Content-Encoding")
 	resp.Header.Del("Content-Length") // 解压后长度不确定
 	resp.ContentLength = -1
+	resp.Uncompressed = true
 }
 
 type zstdResponseReader struct {

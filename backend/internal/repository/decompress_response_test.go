@@ -58,6 +58,7 @@ func TestDecompressResponseBodyExistingEncodings(t *testing.T) {
 			require.Empty(t, resp.Header.Get("Content-Encoding"))
 			require.Empty(t, resp.Header.Get("Content-Length"))
 			require.Equal(t, int64(-1), resp.ContentLength)
+			require.True(t, resp.Uncompressed)
 			require.NoError(t, resp.Body.Close())
 		})
 	}

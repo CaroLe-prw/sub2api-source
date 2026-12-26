@@ -66,6 +66,7 @@ func applySIWCRequestHeaders(req *http.Request) {
 	req.Header.Set("Authorization", authorization)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
+	req.Header.Set("Accept-Encoding", "identity")
 	req.Header.Set("User-Agent", "Sub2API ("+runtime.GOOS+"; "+runtime.GOARCH+")")
 	req.Header.Set("X-Client-Request-Id", identity.RequestID)
 	if strings.TrimSpace(identity.SessionID) != "" {

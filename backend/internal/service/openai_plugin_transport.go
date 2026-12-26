@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/tidwall/gjson"
 )
@@ -78,7 +79,11 @@ func (s *OpenAIGatewayService) doSIWCUpstream(request *http.Request, proxyURL st
 	authorization := request.Header.Get("Authorization")
 	applySIWCRequestHeaders(request)
 	request.Host = ""
+	start := time.Now()
 	resp, err := s.httpUpstream.Do(request, proxyURL, account.ID, account.Concurrency)
+	if err == nil {
+		observeSIWCStreamTiming(request.Context(), resp, account, proxyURL != "", start)
+	}
 	if err == nil && resp != nil && resp.StatusCode == http.StatusUnauthorized && s.siwcService != nil {
 		logSIWCUpstreamUnauthorized(account, resp)
 		var cache OpenAITokenCache
