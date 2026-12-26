@@ -382,10 +382,15 @@ func (s *adminServiceImpl) scopedAdminCreateTransaction(ctx context.Context, inp
 	defer func() { _ = tx.Rollback() }()
 	txctx := dbent.NewTxContext(ctx, tx)
 	safe := *input
-	safe.ProxyID, err = s.scopedAccountProxySelection(txctx, safe.ProxyMode, safe.ProxyID)
+	if safe.ProxyMode == AccountProxyModeSIWCAuto {
+		safe.ProxyID, err = s.selectSIWCAccountProxy(txctx)
+	} else {
+		safe.ProxyID, err = s.scopedAccountProxySelection(txctx, safe.ProxyMode, safe.ProxyID)
+	}
 	if err != nil {
 		return nil, err
 	}
+	safe.ProxyMode = ""
 	// 创建以 NULL 表示直连；更新接口的 0 仅是清除既有绑定的指令。
 	if safe.ProxyID != nil && *safe.ProxyID == 0 {
 		safe.ProxyID = nil
