@@ -13,7 +13,7 @@ import (
 func TestLegacyDiagnosticCleanupLifecycle(t *testing.T) {
 	db, _, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	s := &OpsCleanupService{db: db, cfg: &config.Config{}}
 	s.Start()
 	done := s.diagnosticDone
@@ -31,7 +31,7 @@ func TestLegacyDiagnosticCleanupLifecycle(t *testing.T) {
 func TestLegacyDiagnosticCleanupRollsBackFailedBatch(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	mock.ExpectBegin()
 	mock.ExpectQuery("SELECT value::bigint FROM settings .* FOR UPDATE").
 		WithArgs("cleanup_legacy_response_diagnostics").
@@ -53,7 +53,7 @@ func TestLegacyDiagnosticCleanupPostgres(t *testing.T) {
 	}
 	db, err := sql.Open("postgres", dsn+" search_path=pg_temp")
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(1)
 	_, err = db.ExecContext(t.Context(), `
 CREATE TEMP TABLE settings (key text primary key, value text not null, updated_at timestamptz default now());
