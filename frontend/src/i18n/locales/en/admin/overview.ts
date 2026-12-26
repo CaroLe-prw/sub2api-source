@@ -1345,6 +1345,10 @@ export default {
         fallbackHint: 'Non-Claude Code requests will use this group. Leave empty to reject directly.',
         noFallback: 'No Fallback (Reject)'
       },
+      allowCandyFailedAccounts: {
+        label: 'Allow accounts that failed the candy test',
+        hint: 'When enabled, this group can keep using OpenAI accounts paused by consecutive candy test failures, ranked the same as healthy accounts. Other groups are unaffected. Manual pauses, rate limits, exhausted quotas and other restrictions still apply. Disabled by default.'
+      },
       candyTestInterval: {
         invalid: 'Enter a whole number from 0 to 86400 seconds; 0 disables automatic checks.',
         label: 'Candy test interval (seconds)',

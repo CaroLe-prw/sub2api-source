@@ -142,6 +142,8 @@ const (
 	FieldSiwcEstimateCacheWrite = "siwc_estimate_cache_write"
 	// FieldCacheWriteAsRead holds the string denoting the cache_write_as_read field in the database.
 	FieldCacheWriteAsRead = "cache_write_as_read"
+	// FieldAllowCandyFailedAccounts holds the string denoting the allow_candy_failed_accounts field in the database.
+	FieldAllowCandyFailedAccounts = "allow_candy_failed_accounts"
 	// FieldRequireOauthOnly holds the string denoting the require_oauth_only field in the database.
 	FieldRequireOauthOnly = "require_oauth_only"
 	// FieldRequirePrivacySet holds the string denoting the require_privacy_set field in the database.
@@ -312,6 +314,7 @@ var Columns = []string{
 	FieldFreeOpenaiFast,
 	FieldSiwcEstimateCacheWrite,
 	FieldCacheWriteAsRead,
+	FieldAllowCandyFailedAccounts,
 	FieldRequireOauthOnly,
 	FieldRequirePrivacySet,
 	FieldCandyTestIntervalSeconds,
@@ -457,6 +460,8 @@ var (
 	DefaultSiwcEstimateCacheWrite bool
 	// DefaultCacheWriteAsRead holds the default value on creation for the "cache_write_as_read" field.
 	DefaultCacheWriteAsRead bool
+	// DefaultAllowCandyFailedAccounts holds the default value on creation for the "allow_candy_failed_accounts" field.
+	DefaultAllowCandyFailedAccounts bool
 	// DefaultRequireOauthOnly holds the default value on creation for the "require_oauth_only" field.
 	DefaultRequireOauthOnly bool
 	// DefaultRequirePrivacySet holds the default value on creation for the "require_privacy_set" field.
@@ -789,6 +794,11 @@ func BySiwcEstimateCacheWrite(opts ...sql.OrderTermOption) OrderOption {
 // ByCacheWriteAsRead orders the results by the cache_write_as_read field.
 func ByCacheWriteAsRead(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCacheWriteAsRead, opts...).ToFunc()
+}
+
+// ByAllowCandyFailedAccounts orders the results by the allow_candy_failed_accounts field.
+func ByAllowCandyFailedAccounts(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAllowCandyFailedAccounts, opts...).ToFunc()
 }
 
 // ByRequireOauthOnly orders the results by the require_oauth_only field.

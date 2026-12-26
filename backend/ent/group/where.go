@@ -335,6 +335,11 @@ func CacheWriteAsRead(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldCacheWriteAsRead, v))
 }
 
+// AllowCandyFailedAccounts applies equality check predicate on the "allow_candy_failed_accounts" field. It's identical to AllowCandyFailedAccountsEQ.
+func AllowCandyFailedAccounts(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldAllowCandyFailedAccounts, v))
+}
+
 // RequireOauthOnly applies equality check predicate on the "require_oauth_only" field. It's identical to RequireOauthOnlyEQ.
 func RequireOauthOnly(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldRequireOauthOnly, v))
@@ -2568,6 +2573,16 @@ func CacheWriteAsReadEQ(v bool) predicate.Group {
 // CacheWriteAsReadNEQ applies the NEQ predicate on the "cache_write_as_read" field.
 func CacheWriteAsReadNEQ(v bool) predicate.Group {
 	return predicate.Group(sql.FieldNEQ(FieldCacheWriteAsRead, v))
+}
+
+// AllowCandyFailedAccountsEQ applies the EQ predicate on the "allow_candy_failed_accounts" field.
+func AllowCandyFailedAccountsEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldAllowCandyFailedAccounts, v))
+}
+
+// AllowCandyFailedAccountsNEQ applies the NEQ predicate on the "allow_candy_failed_accounts" field.
+func AllowCandyFailedAccountsNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldAllowCandyFailedAccounts, v))
 }
 
 // RequireOauthOnlyEQ applies the EQ predicate on the "require_oauth_only" field.

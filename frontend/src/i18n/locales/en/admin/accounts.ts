@@ -12,7 +12,7 @@ export default {
         answerTruncated: 'Only the first 4096 characters were retained. The verdict is still based on the complete answer.',
         answerPrivacy: 'Only the visible model answer is shown. Potentially sensitive fields are redacted.',
         title: 'Candy test',
-        blocked: 'Consecutive wrong answers · scheduling paused',
+        blocked: 'Consecutive wrong answers · scheduling paused (except in groups that allow it)',
         blockedHint: 'Scheduling skips this account only after two consecutive conclusive wrong answers. One wrong answer does not block it. Network/API errors neither increment nor reset the streak; a passing retest resets it and clears the block. The manual scheduling switch is unchanged.',
         untested: 'Not tested',
         running: 'Testing',

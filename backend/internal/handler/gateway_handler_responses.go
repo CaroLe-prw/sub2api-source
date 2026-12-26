@@ -646,7 +646,7 @@ func (h *GatewayHandler) Responses(c *gin.Context) {
 				action := fs.HandleFailoverError(requestCtx, h.gatewayService, account.ID, account.Platform, failoverErr.SameAccountRetryLimit(account.GetPoolModeRetryCount()), failoverErr)
 				switch action {
 				case FailoverContinue:
-					if h.gatewayService.ShouldClearStickyAccount(account, schedReqModel) {
+					if h.gatewayService.ShouldClearStickyAccount(requestCtx, account, schedReqModel) {
 						stickyGuard.MarkAccountCleared(schedAPIKey.GroupID, account.ID)
 					}
 					continue

@@ -698,6 +698,25 @@
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t("admin.groups.candyTestInterval.hint") }}</p>
         </div>
 
+        <div
+          v-if="supportsGroupOpenAIFast(createForm.platform)"
+          class="mt-4"
+        >
+          <div class="flex items-center justify-between gap-4">
+            <label class="text-sm text-gray-600 dark:text-gray-400">
+              {{ t("admin.groups.allowCandyFailedAccounts.label") }}
+            </label>
+            <Toggle
+              data-testid="create-allow-candy-failed-accounts"
+              :aria-label="t('admin.groups.allowCandyFailedAccounts.label')"
+              v-model="createForm.allow_candy_failed_accounts"
+            />
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            {{ t("admin.groups.allowCandyFailedAccounts.hint") }}
+          </p>
+        </div>
+
         <template v-if="!authStore.isSimpleMode">
         <div>
           <label class="input-label">{{
@@ -2259,6 +2278,25 @@
             data-testid="candy-test-interval"
           />
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t("admin.groups.candyTestInterval.hint") }}</p>
+        </div>
+
+        <div
+          v-if="supportsGroupOpenAIFast(editForm.platform)"
+          class="mt-4"
+        >
+          <div class="flex items-center justify-between gap-4">
+            <label class="text-sm text-gray-600 dark:text-gray-400">
+              {{ t("admin.groups.allowCandyFailedAccounts.label") }}
+            </label>
+            <Toggle
+              data-testid="edit-allow-candy-failed-accounts"
+              :aria-label="t('admin.groups.allowCandyFailedAccounts.label')"
+              v-model="editForm.allow_candy_failed_accounts"
+            />
+          </div>
+          <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            {{ t("admin.groups.allowCandyFailedAccounts.hint") }}
+          </p>
         </div>
 
         <template v-if="!authStore.isSimpleMode">
@@ -5088,6 +5126,7 @@ const createForm = reactive({
   free_openai_fast: false,
   siwc_estimate_cache_write: false,
   cache_write_as_read: false,
+  allow_candy_failed_accounts: false,
   model_pricing: [] as PricingFormEntry[],
   // 图片生成计费配置
   allow_image_generation: false,
@@ -5467,6 +5506,7 @@ const editForm = reactive({
   free_openai_fast: false,
   siwc_estimate_cache_write: false,
   cache_write_as_read: false,
+  allow_candy_failed_accounts: false,
   model_pricing: [] as PricingFormEntry[],
   // 图片生成计费配置
   allow_image_generation: false,
@@ -5977,6 +6017,7 @@ const closeCreateModal = () => {
   createForm.free_openai_fast = false;
   createForm.siwc_estimate_cache_write = false;
   createForm.cache_write_as_read = false;
+  createForm.allow_candy_failed_accounts = false;
   createForm.model_pricing = [];
   createForm.web_search_price_per_call = null;
   createForm.search_price_per_1k = null;
@@ -6130,6 +6171,10 @@ const handleCreateGroup = async () => {
         createForm.platform,
         createForm.cache_write_as_read,
       ),
+      allow_candy_failed_accounts: normalizeGroupOpenAIFast(
+        createForm.platform,
+        createForm.allow_candy_failed_accounts,
+      ),
       model_pricing: groupPricingToAPI(
         createForm.model_pricing,
         createForm.platform,
@@ -6238,7 +6283,7 @@ const handleCreateGroup = async () => {
           description: createForm.description,
           i18n: createForm.i18n,
           platform: createForm.platform,
-          ...(createForm.platform === "openai" ? { candy_test_model: createForm.candy_test_model.trim(), candy_test_reasoning_effort: createForm.candy_test_reasoning_effort, candy_test_interval_seconds: createForm.candy_test_interval_seconds } : {}),
+          ...(createForm.platform === "openai" ? { candy_test_model: createForm.candy_test_model.trim(), candy_test_reasoning_effort: createForm.candy_test_reasoning_effort, candy_test_interval_seconds: createForm.candy_test_interval_seconds, allow_candy_failed_accounts: createForm.allow_candy_failed_accounts } : {}),
         }
       : requestData;
     await adminAPI.groups.create(payload);
@@ -6292,6 +6337,7 @@ const handleEdit = async (group: AdminGroup) => {
   editForm.free_openai_fast = group.free_openai_fast ?? false;
   editForm.siwc_estimate_cache_write = group.siwc_estimate_cache_write ?? false;
   editForm.cache_write_as_read = group.cache_write_as_read ?? false;
+  editForm.allow_candy_failed_accounts = group.allow_candy_failed_accounts ?? false;
   editForm.model_pricing = groupPricingFromAPI(group.model_pricing);
   editForm.allow_image_generation = group.allow_image_generation ?? false;
   editForm.allow_batch_image_generation =
@@ -6440,6 +6486,7 @@ const closeEditModal = () => {
   editForm.free_openai_fast = false;
   editForm.siwc_estimate_cache_write = false;
   editForm.cache_write_as_read = false;
+  editForm.allow_candy_failed_accounts = false;
   editForm.model_pricing = [];
   editForm.web_search_price_per_call = null;
   editForm.search_price_per_1k = null;
@@ -6525,6 +6572,10 @@ const handleUpdateGroup = async () => {
       cache_write_as_read: normalizeGroupOpenAIFast(
         editForm.platform,
         editForm.cache_write_as_read,
+      ),
+      allow_candy_failed_accounts: normalizeGroupOpenAIFast(
+        editForm.platform,
+        editForm.allow_candy_failed_accounts,
       ),
       model_pricing: groupPricingToAPI(
         editForm.model_pricing,
@@ -6649,7 +6700,7 @@ const handleUpdateGroup = async () => {
           name: editForm.name,
           description: editForm.description,
           i18n: editForm.i18n,
-          ...(editForm.platform === "openai" ? { candy_test_model: editForm.candy_test_model.trim(), candy_test_reasoning_effort: editForm.candy_test_reasoning_effort, candy_test_interval_seconds: editForm.candy_test_interval_seconds } : {}),
+          ...(editForm.platform === "openai" ? { candy_test_model: editForm.candy_test_model.trim(), candy_test_reasoning_effort: editForm.candy_test_reasoning_effort, candy_test_interval_seconds: editForm.candy_test_interval_seconds, allow_candy_failed_accounts: editForm.allow_candy_failed_accounts } : {}),
         }
       : payload;
     await adminAPI.groups.update(editingGroup.value.id, requestData);

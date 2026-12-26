@@ -304,6 +304,7 @@ type CreateGroupInput struct {
 	FreeOpenAIFast              bool
 	SIWCEstimateCacheWrite      bool
 	CacheWriteAsRead            bool
+	AllowCandyFailedAccounts    bool
 	DefaultMappedModel          string
 	CandyTestModel              string
 	CandyTestReasoningEffort    string
@@ -399,6 +400,7 @@ type UpdateGroupInput struct {
 	FreeOpenAIFast              *bool
 	SIWCEstimateCacheWrite      *bool
 	CacheWriteAsRead            *bool
+	AllowCandyFailedAccounts    *bool
 	DefaultMappedModel          *string
 	CandyTestModel              *string
 	CandyTestReasoningEffort    *string

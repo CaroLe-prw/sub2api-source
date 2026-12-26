@@ -128,7 +128,7 @@ func (s *GatewayService) preferredAccountProbeContext(ctx context.Context, group
 	}
 	ctx = withUserPreferredAccountRateCeiling(ctx, groupID)
 	account, err := s.getSchedulableAccount(ctx, id)
-	if err != nil || account == nil || !account.IsSchedulable() {
+	if err != nil || account == nil || !account.IsSchedulableWithContext(ctx) {
 		return ctx, 0
 	}
 	stats := gatewaySchedulerHealthStatsFromContext(ctx)

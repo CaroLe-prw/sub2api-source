@@ -287,6 +287,9 @@ func (Group) Fields() []ent.Field {
 		field.Bool("cache_write_as_read").
 			Default(false).
 			Comment("是否将此分组 OpenAI API Key 账号的缓存写入 Token 计入缓存读取"),
+		field.Bool("allow_candy_failed_accounts").
+			Default(false).
+			Comment("是否允许此分组继续调度因糖果检测连续答错而暂停的账号"),
 		field.Bool("require_oauth_only").
 			Default(false).
 			Comment("仅允许非 apikey 类型账号关联到此分组"),

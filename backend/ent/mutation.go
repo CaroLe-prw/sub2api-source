@@ -22367,6 +22367,7 @@ type GroupMutation struct {
 	free_openai_fast                        *bool
 	siwc_estimate_cache_write               *bool
 	cache_write_as_read                     *bool
+	allow_candy_failed_accounts             *bool
 	require_oauth_only                      *bool
 	require_privacy_set                     *bool
 	candy_test_interval_seconds             *int
@@ -25672,6 +25673,42 @@ func (m *GroupMutation) ResetCacheWriteAsRead() {
 	m.cache_write_as_read = nil
 }
 
+// SetAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field.
+func (m *GroupMutation) SetAllowCandyFailedAccounts(b bool) {
+	m.allow_candy_failed_accounts = &b
+}
+
+// AllowCandyFailedAccounts returns the value of the "allow_candy_failed_accounts" field in the mutation.
+func (m *GroupMutation) AllowCandyFailedAccounts() (r bool, exists bool) {
+	v := m.allow_candy_failed_accounts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowCandyFailedAccounts returns the old "allow_candy_failed_accounts" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldAllowCandyFailedAccounts(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowCandyFailedAccounts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowCandyFailedAccounts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowCandyFailedAccounts: %w", err)
+	}
+	return oldValue.AllowCandyFailedAccounts, nil
+}
+
+// ResetAllowCandyFailedAccounts resets all changes to the "allow_candy_failed_accounts" field.
+func (m *GroupMutation) ResetAllowCandyFailedAccounts() {
+	m.allow_candy_failed_accounts = nil
+}
+
 // SetRequireOauthOnly sets the "require_oauth_only" field.
 func (m *GroupMutation) SetRequireOauthOnly(b bool) {
 	m.require_oauth_only = &b
@@ -26701,7 +26738,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 79)
+	fields := make([]string, 0, 80)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26891,6 +26928,9 @@ func (m *GroupMutation) Fields() []string {
 	if m.cache_write_as_read != nil {
 		fields = append(fields, group.FieldCacheWriteAsRead)
 	}
+	if m.allow_candy_failed_accounts != nil {
+		fields = append(fields, group.FieldAllowCandyFailedAccounts)
+	}
 	if m.require_oauth_only != nil {
 		fields = append(fields, group.FieldRequireOauthOnly)
 	}
@@ -27073,6 +27113,8 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.SiwcEstimateCacheWrite()
 	case group.FieldCacheWriteAsRead:
 		return m.CacheWriteAsRead()
+	case group.FieldAllowCandyFailedAccounts:
+		return m.AllowCandyFailedAccounts()
 	case group.FieldRequireOauthOnly:
 		return m.RequireOauthOnly()
 	case group.FieldRequirePrivacySet:
@@ -27240,6 +27282,8 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldSiwcEstimateCacheWrite(ctx)
 	case group.FieldCacheWriteAsRead:
 		return m.OldCacheWriteAsRead(ctx)
+	case group.FieldAllowCandyFailedAccounts:
+		return m.OldAllowCandyFailedAccounts(ctx)
 	case group.FieldRequireOauthOnly:
 		return m.OldRequireOauthOnly(ctx)
 	case group.FieldRequirePrivacySet:
@@ -27721,6 +27765,13 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCacheWriteAsRead(v)
+		return nil
+	case group.FieldAllowCandyFailedAccounts:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowCandyFailedAccounts(v)
 		return nil
 	case group.FieldRequireOauthOnly:
 		v, ok := value.(bool)
@@ -28587,6 +28638,9 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldCacheWriteAsRead:
 		m.ResetCacheWriteAsRead()
+		return nil
+	case group.FieldAllowCandyFailedAccounts:
+		m.ResetAllowCandyFailedAccounts()
 		return nil
 	case group.FieldRequireOauthOnly:
 		m.ResetRequireOauthOnly()

@@ -156,6 +156,7 @@ func cloneGroupForDuplicate(source *Group, operationID string) *Group {
 		FreeOpenAIFast:                  source.FreeOpenAIFast,
 		SIWCEstimateCacheWrite:          source.SIWCEstimateCacheWrite,
 		CacheWriteAsRead:                source.CacheWriteAsRead,
+		AllowCandyFailedAccounts:        source.AllowCandyFailedAccounts,
 		RequireOAuthOnly:                source.RequireOAuthOnly,
 		RequirePrivacySet:               source.RequirePrivacySet,
 		DefaultMappedModel:              source.DefaultMappedModel,

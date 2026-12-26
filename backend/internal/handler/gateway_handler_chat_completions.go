@@ -586,7 +586,7 @@ func (h *GatewayHandler) ChatCompletions(c *gin.Context) {
 				action := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
 				switch action {
 				case FailoverContinue:
-					if h.gatewayService.ShouldClearStickyAccount(account, schedReqModel) {
+					if h.gatewayService.ShouldClearStickyAccount(c.Request.Context(), account, schedReqModel) {
 						stickyGuard.MarkAccountCleared(schedAPIKey.GroupID, account.ID)
 					}
 					continue

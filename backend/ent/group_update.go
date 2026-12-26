@@ -1173,6 +1173,20 @@ func (_u *GroupUpdate) SetNillableCacheWriteAsRead(v *bool) *GroupUpdate {
 	return _u
 }
 
+// SetAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field.
+func (_u *GroupUpdate) SetAllowCandyFailedAccounts(v bool) *GroupUpdate {
+	_u.mutation.SetAllowCandyFailedAccounts(v)
+	return _u
+}
+
+// SetNillableAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableAllowCandyFailedAccounts(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetAllowCandyFailedAccounts(*v)
+	}
+	return _u
+}
+
 // SetRequireOauthOnly sets the "require_oauth_only" field.
 func (_u *GroupUpdate) SetRequireOauthOnly(v bool) *GroupUpdate {
 	_u.mutation.SetRequireOauthOnly(v)
@@ -2133,6 +2147,9 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.CacheWriteAsRead(); ok {
 		_spec.SetField(group.FieldCacheWriteAsRead, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.AllowCandyFailedAccounts(); ok {
+		_spec.SetField(group.FieldAllowCandyFailedAccounts, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.RequireOauthOnly(); ok {
 		_spec.SetField(group.FieldRequireOauthOnly, field.TypeBool, value)
@@ -3649,6 +3666,20 @@ func (_u *GroupUpdateOne) SetNillableCacheWriteAsRead(v *bool) *GroupUpdateOne {
 	return _u
 }
 
+// SetAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field.
+func (_u *GroupUpdateOne) SetAllowCandyFailedAccounts(v bool) *GroupUpdateOne {
+	_u.mutation.SetAllowCandyFailedAccounts(v)
+	return _u
+}
+
+// SetNillableAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableAllowCandyFailedAccounts(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetAllowCandyFailedAccounts(*v)
+	}
+	return _u
+}
+
 // SetRequireOauthOnly sets the "require_oauth_only" field.
 func (_u *GroupUpdateOne) SetRequireOauthOnly(v bool) *GroupUpdateOne {
 	_u.mutation.SetRequireOauthOnly(v)
@@ -4639,6 +4670,9 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.CacheWriteAsRead(); ok {
 		_spec.SetField(group.FieldCacheWriteAsRead, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.AllowCandyFailedAccounts(); ok {
+		_spec.SetField(group.FieldAllowCandyFailedAccounts, field.TypeBool, value)
 	}
 	if value, ok := _u.mutation.RequireOauthOnly(); ok {
 		_spec.SetField(group.FieldRequireOauthOnly, field.TypeBool, value)

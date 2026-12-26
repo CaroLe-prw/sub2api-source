@@ -396,6 +396,31 @@ describe("GroupsView OpenAI forced service tier", () => {
     wrapper.unmount();
   });
 
+  it.each(["openai", "composite"])("defaults the candy bypass to off and saves it for %s groups", async (platform) => {
+    const wrapper = await openEditDialog({ ...sourceGroup, platform });
+    const toggle = wrapper.get('[data-testid="edit-allow-candy-failed-accounts"]');
+    expect(toggle.attributes("aria-checked")).toBe("false");
+    await toggle.trigger("click");
+    expect(await submit(wrapper)).toMatchObject({ allow_candy_failed_accounts: true });
+    wrapper.unmount();
+  });
+
+  it("hydrates a saved candy bypass and allows turning it off", async () => {
+    const wrapper = await openEditDialog({ ...sourceGroup, allow_candy_failed_accounts: true });
+    const toggle = wrapper.get('[data-testid="edit-allow-candy-failed-accounts"]');
+    expect(toggle.attributes("aria-checked")).toBe("true");
+    await toggle.trigger("click");
+    expect(await submit(wrapper)).toMatchObject({ allow_candy_failed_accounts: false });
+    wrapper.unmount();
+  });
+
+  it("hides and clears the candy bypass on unsupported platforms", async () => {
+    const wrapper = await openEditDialog({ ...sourceGroup, platform: "anthropic", allow_candy_failed_accounts: true });
+    expect(wrapper.find('[data-testid="edit-allow-candy-failed-accounts"]').exists()).toBe(false);
+    expect(await submit(wrapper)).toMatchObject({ allow_candy_failed_accounts: false });
+    wrapper.unmount();
+  });
+
   it("defaults candy effort to medium and offers all five strengths", async () => {
     const wrapper = await openEditDialog(sourceGroup);
     const select = wrapper.get('[data-testid="candy-test-reasoning-effort"]');

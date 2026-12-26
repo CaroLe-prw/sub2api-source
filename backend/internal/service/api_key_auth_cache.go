@@ -117,6 +117,7 @@ type APIKeyAuthGroupSnapshot struct {
 	FreeOpenAIFast              bool                              `json:"free_openai_fast"`
 	SIWCEstimateCacheWrite      bool                              `json:"siwc_estimate_cache_write"`
 	CacheWriteAsRead            bool                              `json:"cache_write_as_read"`
+	AllowCandyFailedAccounts    bool                              `json:"allow_candy_failed_accounts"`
 	DefaultMappedModel          string                            `json:"default_mapped_model,omitempty"`
 	MessagesDispatchModelConfig OpenAIMessagesDispatchModelConfig `json:"messages_dispatch_model_config,omitempty"`
 	ModelAllowlist              GroupModelAllowlist               `json:"model_allowlist,omitempty"`

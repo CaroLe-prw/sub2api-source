@@ -647,11 +647,11 @@ func prefetchedStickyAccountIDFromContext(ctx context.Context, groupID *int64) i
 // shouldClearStickySession checks if an account is in an unschedulable state
 // and the sticky session binding should be cleared.
 // Delegates to IsSchedulable() for account-level checks, plus model-level rate limiting.
-func shouldClearStickySession(account *Account, requestedModel string) bool {
+func shouldClearStickySession(ctx context.Context, account *Account, requestedModel string) bool {
 	if account == nil {
 		return false
 	}
-	if !account.IsSchedulable() {
+	if !account.IsSchedulableWithContext(ctx) {
 		return true
 	}
 	if remaining := account.GetRateLimitRemainingTimeWithContext(context.Background(), requestedModel); remaining > 0 {
@@ -1321,8 +1321,8 @@ func (s *GatewayService) BindStickySessionAfterProfitAdmission(ctx context.Conte
 
 // ShouldClearStickyAccount reports whether account is currently unschedulable
 // or model-rate-limited for requestedModel and should clear its sticky binding.
-func (s *GatewayService) ShouldClearStickyAccount(account *Account, requestedModel string) bool {
-	return shouldClearStickySession(account, requestedModel)
+func (s *GatewayService) ShouldClearStickyAccount(ctx context.Context, account *Account, requestedModel string) bool {
+	return shouldClearStickySession(ctx, account, requestedModel)
 }
 
 // GetCachedSessionAccountID retrieves the account ID bound to a sticky session.

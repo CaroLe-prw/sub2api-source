@@ -511,7 +511,7 @@ func openAICompatibleAccountEligibilityFailureReasonBeforeProfit(ctx context.Con
 	}
 	modelCtx := withAccountSchedulingModel(ctx, account, openAIAccountHealthModel(account, OpenAIAccountScheduleRequest{RequestedModel: requestedModel, RequireCompact: compactScheduling(ctx, requireCompact)}))
 	if !account.IsSchedulableForModelWithContext(modelCtx, requestedModel) {
-		if account.IsSchedulable() {
+		if account.IsSchedulableWithContext(ctx) {
 			return "model_rate_limited"
 		}
 		return "not_schedulable"
@@ -1122,7 +1122,7 @@ func (s *OpenAIGatewayService) tryStickySessionHit(ctx context.Context, groupID 
 
 	// 检查账号是否需要清理粘性会话
 	// Check if sticky session should be cleared
-	if shouldClearStickySession(account, requestedModel) {
+	if shouldClearStickySession(ctx, account, requestedModel) {
 		_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
 		return nil
 	}
@@ -1368,7 +1368,7 @@ func (s *OpenAIGatewayService) selectAccountWithLoadAwareness(ctx context.Contex
 			if err == nil && account != nil && !compositePoolPlatformDenied(ctx, account.Platform) {
 				// composite pool denied 平台：sticky 账号暂时排除——不 delete、
 				// 不计 spillover，直接落 Layer 2。
-				clearSticky := shouldClearStickySession(account, requestedModel)
+				clearSticky := shouldClearStickySession(ctx, account, requestedModel)
 				if clearSticky {
 					_ = s.deleteStickySessionAccountID(ctx, groupID, sessionHash)
 				}

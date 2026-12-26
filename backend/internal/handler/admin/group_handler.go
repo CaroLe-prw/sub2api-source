@@ -278,6 +278,7 @@ type CreateGroupRequest struct {
 	FreeOpenAIFast              bool                                      `json:"free_openai_fast"`
 	SIWCEstimateCacheWrite      bool                                      `json:"siwc_estimate_cache_write"`
 	CacheWriteAsRead            bool                                      `json:"cache_write_as_read"`
+	AllowCandyFailedAccounts    bool                                      `json:"allow_candy_failed_accounts"`
 	RequireOAuthOnly            bool                                      `json:"require_oauth_only"`
 	RequirePrivacySet           bool                                      `json:"require_privacy_set"`
 	CandyTestModel              string                                    `json:"candy_test_model" binding:"max=2048"`
@@ -366,6 +367,7 @@ type UpdateGroupRequest struct {
 	FreeOpenAIFast              *bool                                      `json:"free_openai_fast"`
 	SIWCEstimateCacheWrite      *bool                                      `json:"siwc_estimate_cache_write"`
 	CacheWriteAsRead            *bool                                      `json:"cache_write_as_read"`
+	AllowCandyFailedAccounts    *bool                                      `json:"allow_candy_failed_accounts"`
 	RequireOAuthOnly            *bool                                      `json:"require_oauth_only"`
 	RequirePrivacySet           *bool                                      `json:"require_privacy_set"`
 	CandyTestModel              *string                                    `json:"candy_test_model" binding:"omitempty,max=2048"`
@@ -807,6 +809,7 @@ func (h *GroupHandler) Create(c *gin.Context) {
 		FreeOpenAIFast:                  req.FreeOpenAIFast,
 		SIWCEstimateCacheWrite:          req.SIWCEstimateCacheWrite,
 		CacheWriteAsRead:                req.CacheWriteAsRead,
+		AllowCandyFailedAccounts:        req.AllowCandyFailedAccounts,
 		RequireOAuthOnly:                req.RequireOAuthOnly,
 		RequirePrivacySet:               req.RequirePrivacySet,
 		DefaultMappedModel:              req.DefaultMappedModel,
@@ -967,6 +970,7 @@ func (h *GroupHandler) Update(c *gin.Context) {
 		FreeOpenAIFast:                  req.FreeOpenAIFast,
 		SIWCEstimateCacheWrite:          req.SIWCEstimateCacheWrite,
 		CacheWriteAsRead:                req.CacheWriteAsRead,
+		AllowCandyFailedAccounts:        req.AllowCandyFailedAccounts,
 		RequireOAuthOnly:                req.RequireOAuthOnly,
 		RequirePrivacySet:               req.RequirePrivacySet,
 		DefaultMappedModel:              req.DefaultMappedModel,

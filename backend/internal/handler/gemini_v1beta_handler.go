@@ -797,7 +797,7 @@ func (h *GatewayHandler) GeminiV1BetaModels(c *gin.Context) {
 				failoverAction := fs.HandleFailoverError(c.Request.Context(), h.gatewayService, account.ID, account.Platform, account.GetPoolModeRetryCount(), failoverErr)
 				switch failoverAction {
 				case FailoverContinue:
-					if h.gatewayService.ShouldClearStickyAccount(account, modelName) {
+					if h.gatewayService.ShouldClearStickyAccount(c.Request.Context(), account, modelName) {
 						stickyGuard.MarkAccountCleared(apiKey.GroupID, account.ID)
 					}
 					continue

@@ -149,6 +149,7 @@ func createGroupRecord(ctx context.Context, client *dbent.Client, groupIn *servi
 		SetFreeOpenaiFast(groupIn.FreeOpenAIFast).
 		SetSiwcEstimateCacheWrite(groupIn.SIWCEstimateCacheWrite).
 		SetCacheWriteAsRead(groupIn.CacheWriteAsRead).
+		SetAllowCandyFailedAccounts(groupIn.AllowCandyFailedAccounts).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).
 		SetRequirePrivacySet(groupIn.RequirePrivacySet).
 		SetDefaultMappedModel(groupIn.DefaultMappedModel).
@@ -344,6 +345,7 @@ func (r *groupRepository) Update(ctx context.Context, groupIn *service.Group) er
 		SetFreeOpenaiFast(groupIn.FreeOpenAIFast).
 		SetSiwcEstimateCacheWrite(groupIn.SIWCEstimateCacheWrite).
 		SetCacheWriteAsRead(groupIn.CacheWriteAsRead).
+		SetAllowCandyFailedAccounts(groupIn.AllowCandyFailedAccounts).
 		SetRequireOauthOnly(groupIn.RequireOAuthOnly).
 		SetRequirePrivacySet(groupIn.RequirePrivacySet).
 		SetDefaultMappedModel(groupIn.DefaultMappedModel).

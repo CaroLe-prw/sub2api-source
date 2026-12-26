@@ -159,6 +159,7 @@ func GroupFromServiceAdmin(g *service.Group) *AdminGroup {
 		FreeOpenAIFast:              g.FreeOpenAIFast,
 		SIWCEstimateCacheWrite:      g.SIWCEstimateCacheWrite,
 		CacheWriteAsRead:            g.CacheWriteAsRead,
+		AllowCandyFailedAccounts:    g.AllowCandyFailedAccounts,
 		ProfitControlEnabled:        g.ProfitControlEnabled,
 		ProfitMinMargin:             g.ProfitMinMargin,
 		ProfitSafetyBuffer:          g.ProfitSafetyBuffer,

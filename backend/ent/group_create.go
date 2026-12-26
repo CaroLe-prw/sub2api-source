@@ -856,6 +856,20 @@ func (_c *GroupCreate) SetNillableCacheWriteAsRead(v *bool) *GroupCreate {
 	return _c
 }
 
+// SetAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field.
+func (_c *GroupCreate) SetAllowCandyFailedAccounts(v bool) *GroupCreate {
+	_c.mutation.SetAllowCandyFailedAccounts(v)
+	return _c
+}
+
+// SetNillableAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableAllowCandyFailedAccounts(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetAllowCandyFailedAccounts(*v)
+	}
+	return _c
+}
+
 // SetRequireOauthOnly sets the "require_oauth_only" field.
 func (_c *GroupCreate) SetRequireOauthOnly(v bool) *GroupCreate {
 	_c.mutation.SetRequireOauthOnly(v)
@@ -1353,6 +1367,10 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultCacheWriteAsRead
 		_c.mutation.SetCacheWriteAsRead(v)
 	}
+	if _, ok := _c.mutation.AllowCandyFailedAccounts(); !ok {
+		v := group.DefaultAllowCandyFailedAccounts
+		_c.mutation.SetAllowCandyFailedAccounts(v)
+	}
 	if _, ok := _c.mutation.RequireOauthOnly(); !ok {
 		v := group.DefaultRequireOauthOnly
 		_c.mutation.SetRequireOauthOnly(v)
@@ -1595,6 +1613,9 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.CacheWriteAsRead(); !ok {
 		return &ValidationError{Name: "cache_write_as_read", err: errors.New(`ent: missing required field "Group.cache_write_as_read"`)}
+	}
+	if _, ok := _c.mutation.AllowCandyFailedAccounts(); !ok {
+		return &ValidationError{Name: "allow_candy_failed_accounts", err: errors.New(`ent: missing required field "Group.allow_candy_failed_accounts"`)}
 	}
 	if _, ok := _c.mutation.RequireOauthOnly(); !ok {
 		return &ValidationError{Name: "require_oauth_only", err: errors.New(`ent: missing required field "Group.require_oauth_only"`)}
@@ -1952,6 +1973,10 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CacheWriteAsRead(); ok {
 		_spec.SetField(group.FieldCacheWriteAsRead, field.TypeBool, value)
 		_node.CacheWriteAsRead = value
+	}
+	if value, ok := _c.mutation.AllowCandyFailedAccounts(); ok {
+		_spec.SetField(group.FieldAllowCandyFailedAccounts, field.TypeBool, value)
+		_node.AllowCandyFailedAccounts = value
 	}
 	if value, ok := _c.mutation.RequireOauthOnly(); ok {
 		_spec.SetField(group.FieldRequireOauthOnly, field.TypeBool, value)
@@ -3202,6 +3227,18 @@ func (u *GroupUpsert) SetCacheWriteAsRead(v bool) *GroupUpsert {
 // UpdateCacheWriteAsRead sets the "cache_write_as_read" field to the value that was provided on create.
 func (u *GroupUpsert) UpdateCacheWriteAsRead() *GroupUpsert {
 	u.SetExcluded(group.FieldCacheWriteAsRead)
+	return u
+}
+
+// SetAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field.
+func (u *GroupUpsert) SetAllowCandyFailedAccounts(v bool) *GroupUpsert {
+	u.Set(group.FieldAllowCandyFailedAccounts, v)
+	return u
+}
+
+// UpdateAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateAllowCandyFailedAccounts() *GroupUpsert {
+	u.SetExcluded(group.FieldAllowCandyFailedAccounts)
 	return u
 }
 
@@ -4670,6 +4707,20 @@ func (u *GroupUpsertOne) SetCacheWriteAsRead(v bool) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdateCacheWriteAsRead() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateCacheWriteAsRead()
+	})
+}
+
+// SetAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field.
+func (u *GroupUpsertOne) SetAllowCandyFailedAccounts(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetAllowCandyFailedAccounts(v)
+	})
+}
+
+// UpdateAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateAllowCandyFailedAccounts() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateAllowCandyFailedAccounts()
 	})
 }
 
@@ -6340,6 +6391,20 @@ func (u *GroupUpsertBulk) SetCacheWriteAsRead(v bool) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdateCacheWriteAsRead() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdateCacheWriteAsRead()
+	})
+}
+
+// SetAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field.
+func (u *GroupUpsertBulk) SetAllowCandyFailedAccounts(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetAllowCandyFailedAccounts(v)
+	})
+}
+
+// UpdateAllowCandyFailedAccounts sets the "allow_candy_failed_accounts" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateAllowCandyFailedAccounts() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateAllowCandyFailedAccounts()
 	})
 }
 

@@ -404,6 +404,7 @@ func sanitizeGroupOpenAIFast(group *Group) {
 			group.FreeOpenAIFast = false
 			group.SIWCEstimateCacheWrite = false
 			group.CacheWriteAsRead = false
+			group.AllowCandyFailedAccounts = false
 		}
 	}
 }
@@ -415,7 +416,8 @@ func normalizeCreateGroupInputForSimpleMode(input *CreateGroupInput) {
 	*input = CreateGroupInput{
 		Name: input.Name, Description: input.Description, I18n: input.I18n, Platform: input.Platform,
 		CandyTestModel: input.CandyTestModel, CandyTestReasoningEffort: input.CandyTestReasoningEffort, CandyTestIntervalSeconds: input.CandyTestIntervalSeconds,
-		RateMultiplier: 1, SubscriptionType: SubscriptionTypeStandard,
+		AllowCandyFailedAccounts: input.AllowCandyFailedAccounts,
+		RateMultiplier:           1, SubscriptionType: SubscriptionTypeStandard,
 	}
 }
 
@@ -423,7 +425,7 @@ func normalizeUpdateGroupInputForSimpleMode(input *UpdateGroupInput) {
 	if input == nil {
 		return
 	}
-	*input = UpdateGroupInput{Name: input.Name, Description: input.Description, I18n: input.I18n, CandyTestModel: input.CandyTestModel, CandyTestReasoningEffort: input.CandyTestReasoningEffort, CandyTestIntervalSeconds: input.CandyTestIntervalSeconds}
+	*input = UpdateGroupInput{Name: input.Name, Description: input.Description, I18n: input.I18n, CandyTestModel: input.CandyTestModel, CandyTestReasoningEffort: input.CandyTestReasoningEffort, CandyTestIntervalSeconds: input.CandyTestIntervalSeconds, AllowCandyFailedAccounts: input.AllowCandyFailedAccounts}
 }
 
 func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupInput) (*Group, error) {
@@ -696,6 +698,7 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		FreeOpenAIFast:                  input.FreeOpenAIFast,
 		SIWCEstimateCacheWrite:          input.SIWCEstimateCacheWrite,
 		CacheWriteAsRead:                input.CacheWriteAsRead,
+		AllowCandyFailedAccounts:        input.AllowCandyFailedAccounts,
 		RequireOAuthOnly:                input.RequireOAuthOnly,
 		RequirePrivacySet:               input.RequirePrivacySet,
 		DefaultMappedModel:              input.DefaultMappedModel,
@@ -1133,6 +1136,9 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	}
 	if input.CacheWriteAsRead != nil {
 		group.CacheWriteAsRead = *input.CacheWriteAsRead
+	}
+	if input.AllowCandyFailedAccounts != nil {
+		group.AllowCandyFailedAccounts = *input.AllowCandyFailedAccounts
 	}
 	if input.RequireOAuthOnly != nil {
 		group.RequireOAuthOnly = *input.RequireOAuthOnly

@@ -663,6 +663,7 @@ export interface AdminGroup extends Group {
   free_openai_fast: boolean
   siwc_estimate_cache_write: boolean
   cache_write_as_read: boolean
+  allow_candy_failed_accounts: boolean
   model_pricing: import('@/api/admin/channels').ChannelModelPricing[]
   // 分组利润控制（openai/anthropic/gemini/grok/antigravity 分组可启用；margin/buffer 为小数存储）。
   // 仅管理员可见：与 rate_multiplier 相乘即可反推上游成本上限，不得下放到 Group。
@@ -880,6 +881,7 @@ export interface CreateGroupRequest {
   free_openai_fast?: boolean
   siwc_estimate_cache_write?: boolean
   cache_write_as_read?: boolean
+  allow_candy_failed_accounts?: boolean
   model_pricing?: import('@/api/admin/channels').ChannelModelPricing[]
   allow_image_generation?: boolean
   allow_batch_image_generation?: boolean
@@ -959,6 +961,7 @@ export interface UpdateGroupRequest {
   free_openai_fast?: boolean
   siwc_estimate_cache_write?: boolean
   cache_write_as_read?: boolean
+  allow_candy_failed_accounts?: boolean
   model_pricing?: import('@/api/admin/channels').ChannelModelPricing[]
   allow_image_generation?: boolean
   allow_batch_image_generation?: boolean

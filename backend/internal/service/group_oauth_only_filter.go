@@ -13,9 +13,10 @@ import (
 // Keeping the policy in the request context makes every candidate path,
 // including sticky-session rechecks, use the same rule.
 type groupOAuthOnlyFilter struct {
-	groupID  int64
-	platform string
-	enabled  bool
+	groupID          int64
+	platform         string
+	enabled          bool
+	allowCandyFailed bool
 }
 
 type groupOAuthOnlyFilterContextKey struct{}
@@ -29,9 +30,10 @@ func withGroupOAuthOnlyFilter(ctx context.Context, group *Group) context.Context
 		return ctx
 	}
 	filter := groupOAuthOnlyFilter{
-		groupID:  group.ID,
-		platform: group.Platform,
-		enabled:  groupRequiresOAuthOnlyFilter(group),
+		groupID:          group.ID,
+		platform:         group.Platform,
+		enabled:          groupRequiresOAuthOnlyFilter(group),
+		allowCandyFailed: groupAllowsCandyFailedAccounts(group),
 	}
 	if existing, ok := ctx.Value(groupOAuthOnlyFilterContextKey{}).(groupOAuthOnlyFilter); ok && existing == filter {
 		return ctx
@@ -90,7 +92,10 @@ func resolveGroupOAuthOnlyFilter(ctx context.Context, groupID *int64, snapshot *
 		// keep availability during a transient configuration-store failure, but
 		// make the resulting fail-open decision visible to operators.
 		slog.Warn("group_oauth_only_filter_load_failed", "group_id", *groupID, "error", err)
-		return ctx
+		return withoutForeignCandyFailedPolicy(ctx, *groupID)
+	}
+	if group == nil {
+		return withoutForeignCandyFailedPolicy(ctx, *groupID)
 	}
 	return withGroupOAuthOnlyFilter(ctx, group)
 }

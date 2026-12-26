@@ -1343,6 +1343,10 @@ export default {
         fallbackHint: '非 Claude Code 请求将使用此分组，留空则直接拒绝',
         noFallback: '不降级（直接拒绝）'
       },
+      allowCandyFailedAccounts: {
+        label: '糖果检测未通过仍可调用',
+        hint: '开启后，本分组可继续使用因糖果检测连续答错而暂停调度的 OpenAI 账号，并与正常账号同等参与调度；其他分组不受影响。手动关闭调度、限流、额度用尽等限制仍然生效。默认关闭。'
+      },
       candyTestInterval: {
         invalid: '请输入 0–86400 之间的整数秒数，0 表示关闭自动检测。',
         label: '糖果检测间隔（秒）',

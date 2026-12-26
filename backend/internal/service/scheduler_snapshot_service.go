@@ -243,8 +243,9 @@ func (s *SchedulerSnapshotService) ListSchedulableAccounts(ctx context.Context, 
 		return nil, useMixed, err
 	}
 
+	schedulable := s.schedulableAccountPredicate(ctx, groupID)
 	if s.cache != nil {
-		cached, hit, err := s.readSnapshotAccounts(ctx, bucket)
+		cached, hit, err := s.readSnapshotAccounts(ctx, bucket, schedulable)
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, useMixed, ctxErr
 		}
@@ -260,7 +261,7 @@ func (s *SchedulerSnapshotService) ListSchedulableAccounts(ctx context.Context, 
 		}
 	}
 
-	accounts, err := s.loadFallbackAccounts(ctx, bucket, useMixed)
+	accounts, err := s.loadFallbackAccounts(ctx, bucket, useMixed, schedulable)
 	if err != nil {
 		return nil, useMixed, err
 	}
@@ -269,26 +270,26 @@ func (s *SchedulerSnapshotService) ListSchedulableAccounts(ctx context.Context, 
 
 // readSnapshotAccounts 读取 bucket 快照，只返回当前可调度的账号；缓存实现能直接返回值切片时直接使用该切片。
 // 快照缓存的是配置的账号池，限流、过载、临时不可调度等限时封禁在每次读取时判定，到期无需写入或 outbox 事件。
-func (s *SchedulerSnapshotService) readSnapshotAccounts(ctx context.Context, bucket SchedulerBucket) ([]Account, bool, error) {
+func (s *SchedulerSnapshotService) readSnapshotAccounts(ctx context.Context, bucket SchedulerBucket, schedulable func(*Account) bool) ([]Account, bool, error) {
 	if reader, ok := s.cache.(schedulerSnapshotValuesReader); ok {
 		accounts, hit, err := reader.GetSnapshotValues(ctx, bucket)
 		if err != nil || !hit {
 			return nil, false, err
 		}
 		// GetSnapshotValues 返回的切片由本次调用独占，可以原地压缩。
-		return compactSchedulableAccounts(accounts), true, nil
+		return compactSchedulableAccounts(accounts, schedulable), true, nil
 	}
 	cached, hit, err := s.cache.GetSnapshot(ctx, bucket)
 	if err != nil || !hit {
 		return nil, false, err
 	}
-	return derefSchedulableAccounts(cached), true, nil
+	return derefSchedulableAccounts(cached, schedulable), true, nil
 }
 
 // loadFallbackAccounts 回源数据库读取 bucket 的账号，取得发布令牌时尽力回写快照。
 // 同一 bucket 的并发回源合并为一次：合并回源与回写不随单个调用方取消，各调用方按自身 ctx 等待结果，
 // 并各自得到一份只含当前可调度账号的独占切片；账号的 map、切片底层数组与指针指向的值在调用方之间共享，不得原地修改。
-func (s *SchedulerSnapshotService) loadFallbackAccounts(ctx context.Context, bucket SchedulerBucket, useMixed bool) ([]Account, error) {
+func (s *SchedulerSnapshotService) loadFallbackAccounts(ctx context.Context, bucket SchedulerBucket, useMixed bool, schedulable func(*Account) bool) ([]Account, error) {
 	loadCtx := context.WithoutCancel(ctx)
 	results := s.fallbackLoads.DoChan(bucket.String(), func() (result any, err error) {
 		defer func() {
@@ -310,7 +311,7 @@ func (s *SchedulerSnapshotService) loadFallbackAccounts(ctx context.Context, buc
 		}
 		accounts := make([]Account, 0, len(shared))
 		for i := range shared {
-			if shared[i].IsSchedulable() {
+			if schedulable(&shared[i]) {
 				accounts = append(accounts, shared[i])
 			}
 		}
@@ -1756,10 +1757,10 @@ func dedupeBuckets(in []SchedulerBucket) []SchedulerBucket {
 }
 
 // compactSchedulableAccounts 原地保留当前可调度的账号；accounts 必须由调用方独占。
-func compactSchedulableAccounts(accounts []Account) []Account {
+func compactSchedulableAccounts(accounts []Account, schedulable func(*Account) bool) []Account {
 	out := accounts[:0]
 	for i := range accounts {
-		if accounts[i].IsSchedulable() {
+		if schedulable(&accounts[i]) {
 			out = append(out, accounts[i])
 		}
 	}
@@ -1767,13 +1768,13 @@ func compactSchedulableAccounts(accounts []Account) []Account {
 	return out
 }
 
-func derefSchedulableAccounts(accounts []*Account) []Account {
+func derefSchedulableAccounts(accounts []*Account, schedulable func(*Account) bool) []Account {
 	if len(accounts) == 0 {
 		return []Account{}
 	}
 	out := make([]Account, 0, len(accounts))
 	for _, account := range accounts {
-		if account == nil || !account.IsSchedulable() {
+		if !schedulable(account) {
 			continue
 		}
 		out = append(out, *account)
