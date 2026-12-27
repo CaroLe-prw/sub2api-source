@@ -1608,9 +1608,10 @@ func (w GatewayOpenAIWSSchedulerScoreWeights) IsValid() bool {
 
 // GatewayOpenAISchedulerConfig OpenAI 高级调度器配置。
 type GatewayOpenAISchedulerConfig struct {
-	// PreserveAccountOn429 retries OpenAI rate limits three times on the same account,
+	// PreserveAccountOn429 retries OpenAI rate limits on the same account,
 	// then returns 429 while retaining the session binding.
-	PreserveAccountOn429 bool `mapstructure:"preserve_account_on_429"`
+	PreserveAccountOn429        bool `mapstructure:"preserve_account_on_429"`
+	PreserveAccountOn429Retries int  `mapstructure:"preserve_account_on_429_retries"`
 	// StickyEscapeEnabled: 是否允许 session_hash sticky 在账号健康度劣化时临时逃逸
 	StickyEscapeEnabled bool `mapstructure:"sticky_escape_enabled"`
 	// StickyEscapeTTFTMs: TTFT EWMA 超过该阈值时跳过 sticky
@@ -2950,6 +2951,7 @@ func setEnvReachableDefaults() {
 	// explicit false in config or env still wins.
 	viper.SetDefault("gateway.openai_scheduler.sticky_escape_enabled", true)
 	viper.SetDefault("gateway.openai_scheduler.preserve_account_on_429", true)
+	viper.SetDefault("gateway.openai_scheduler.preserve_account_on_429_retries", 6)
 	viper.SetDefault("gateway.openai_scheduler.sticky_escape_error_rate", 0.0)
 	viper.SetDefault("gateway.openai_scheduler.sticky_escape_ttft_ms", 0)
 
@@ -3954,6 +3956,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Gateway.OpenAIScheduler.StickyEscapeErrorRate < 0 || c.Gateway.OpenAIScheduler.StickyEscapeErrorRate > 1 {
 		return fmt.Errorf("gateway.openai_scheduler.sticky_escape_error_rate must be between 0 and 1")
+	}
+	if retries := c.Gateway.OpenAIScheduler.PreserveAccountOn429Retries; retries < 1 || retries > 10 {
+		return fmt.Errorf("gateway.openai_scheduler.preserve_account_on_429_retries must be between 1 and 10")
 	}
 	if c.Gateway.MaxLineSize < 0 {
 		return fmt.Errorf("gateway.max_line_size must be non-negative")

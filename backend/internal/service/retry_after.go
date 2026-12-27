@@ -116,6 +116,41 @@ func parseUpstreamRetryAfterDelay(headers http.Header, body []byte) (time.Durati
 	return 0, false
 }
 
+func parseUpstreamTryAgainInDelay(body []byte) (time.Duration, bool) {
+	if len(body) == 0 {
+		return 0, false
+	}
+	texts := make([]string, 0, 4)
+	if gjson.ValidBytes(body) {
+		for _, path := range []string{"error.message", "response.error.message", "message", "detail"} {
+			if text := gjson.GetBytes(body, path).String(); text != "" {
+				texts = append(texts, text)
+			}
+		}
+	} else {
+		texts = append(texts, string(body))
+	}
+	for _, text := range texts {
+		match := openAIImageTryAgainPattern.FindStringSubmatch(text)
+		if len(match) != 3 {
+			continue
+		}
+		value, err := strconv.ParseFloat(match[1], 64)
+		if err != nil || value <= 0 {
+			continue
+		}
+		switch strings.ToLower(match[2]) {
+		case "ms":
+			return time.Duration(value * float64(time.Millisecond)), true
+		case "s", "sec", "secs", "second", "seconds":
+			return time.Duration(value * float64(time.Second)), true
+		case "m", "min", "mins", "minute", "minutes":
+			return time.Duration(value * float64(time.Minute)), true
+		}
+	}
+	return 0, false
+}
+
 // ceilRetryAfterSeconds converts a recovery duration into whole seconds,
 // applying the downstream cap. It returns 0 when the duration is unknown or
 // already elapsed, so callers can omit the header instead of guessing.

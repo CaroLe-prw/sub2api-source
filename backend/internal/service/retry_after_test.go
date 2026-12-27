@@ -118,6 +118,73 @@ func TestUpstreamRateLimitRetryAfterSeconds_HTTPDate(t *testing.T) {
 	require.LessOrEqual(t, seconds, 30)
 }
 
+func TestParseUpstreamTryAgainInDelay_Units(t *testing.T) {
+	cases := []struct {
+		name string
+		body string
+		want time.Duration
+	}{
+		{"milliseconds", `{"error":{"message":"Rate limit reached. Please try again in 139ms."}}`, 139 * time.Millisecond},
+		{"seconds", `{"error":{"message":"Rate limit reached. Please try again in 2.5s."}}`, 2500 * time.Millisecond},
+		{"minutes", `{"error":{"message":"Please try again in 1.5 minutes."}}`, 90 * time.Second},
+		{"response envelope", `{"response":{"error":{"message":"Please try again in 300ms"}}}`, 300 * time.Millisecond},
+		{"top level message", `{"message":"Please try again in 250ms"}`, 250 * time.Millisecond},
+		{"non json body", `Rate limit reached. Please try again in 120ms.`, 120 * time.Millisecond},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			delay, ok := parseUpstreamTryAgainInDelay([]byte(tc.body))
+			require.True(t, ok)
+			require.Equal(t, tc.want, delay)
+		})
+	}
+}
+
+func TestParseUpstreamTryAgainInDelay_NoMatch(t *testing.T) {
+	for _, body := range []string{
+		``,
+		`{"error":{"message":"rate limit exceeded"}}`,
+		`{"error":{"message":"Please try again in 0ms"}}`,
+		`{"error":{"message":"Please try again in -5s"}}`,
+		`{"error":{"message":"Please try again soon"}}`,
+	} {
+		delay, ok := parseUpstreamTryAgainInDelay([]byte(body))
+		require.False(t, ok, "body %q must not yield a hint", body)
+		require.Zero(t, delay)
+	}
+}
+
+func TestParseUpstreamTryAgainInDelay_IgnoresNonErrorFields(t *testing.T) {
+	body := []byte(`{"input":"Please try again in 5 minutes","error":{"message":"rate limit exceeded"}}`)
+
+	delay, ok := parseUpstreamTryAgainInDelay(body)
+	require.False(t, ok, "a phrase outside error-message fields must never be read as a hint")
+	require.Zero(t, delay)
+}
+
+func TestOpenAIRequestScopedRetryDelay_FallsBackToTryAgainIn(t *testing.T) {
+	body := []byte(`{"error":{"message":"Rate limit reached for gpt-6.3-astra on tokens per min (TPM). Please try again in 139ms."}}`)
+
+	require.Equal(t, 139*time.Millisecond, openAIRequestScopedRetryDelay(nil, body))
+}
+
+func TestOpenAIRequestScopedRetryDelay_HeaderWinsOverBody(t *testing.T) {
+	headers := http.Header{"Retry-After": []string{"2"}}
+	body := []byte(`{"error":{"message":"Please try again in 139ms"}}`)
+
+	require.Equal(t, 2*time.Second, openAIRequestScopedRetryDelay(headers, body))
+}
+
+func TestOpenAIRequestScopedRetryDelay_ClampsTryAgainIn(t *testing.T) {
+	body := []byte(`{"error":{"message":"Please try again in 20 minutes"}}`)
+
+	require.Equal(t, openAIRequestScopedRetryMaxDelay, openAIRequestScopedRetryDelay(nil, body))
+}
+
+func TestOpenAIRequestScopedRetryDelay_NoHint(t *testing.T) {
+	require.Zero(t, openAIRequestScopedRetryDelay(nil, []byte(`{"error":{"message":"rate limit exceeded"}}`)))
+}
+
 func TestCeilRetryAfterSeconds(t *testing.T) {
 	require.Zero(t, ceilRetryAfterSeconds(0, 300))
 	require.Zero(t, ceilRetryAfterSeconds(-time.Second, 300))

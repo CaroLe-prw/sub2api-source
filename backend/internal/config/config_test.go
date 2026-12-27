@@ -647,6 +647,43 @@ func TestLoadPreserveAccountOn429EnvironmentOverride(t *testing.T) {
 	}
 }
 
+func TestLoadPreserveAccountOn429RetriesDefault(t *testing.T) {
+	resetViperWithJWTSecret(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if cfg.Gateway.OpenAIScheduler.PreserveAccountOn429Retries != 6 {
+		t.Fatalf("PreserveAccountOn429Retries = %d, want 6", cfg.Gateway.OpenAIScheduler.PreserveAccountOn429Retries)
+	}
+}
+
+func TestLoadPreserveAccountOn429RetriesEnvironmentOverride(t *testing.T) {
+	resetViperWithJWTSecret(t)
+	t.Setenv("GATEWAY_OPENAI_SCHEDULER_PRESERVE_ACCOUNT_ON_429_RETRIES", "8")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error: %v", err)
+	}
+	if cfg.Gateway.OpenAIScheduler.PreserveAccountOn429Retries != 8 {
+		t.Fatalf("PreserveAccountOn429Retries = %d, want 8", cfg.Gateway.OpenAIScheduler.PreserveAccountOn429Retries)
+	}
+}
+
+func TestValidatePreserveAccountOn429RetriesRange(t *testing.T) {
+	for _, retries := range []int{0, -1, 11} {
+		resetViperWithJWTSecret(t)
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("Load() error: %v", err)
+		}
+		cfg.Gateway.OpenAIScheduler.PreserveAccountOn429Retries = retries
+		if err := cfg.Validate(); err == nil {
+			t.Fatalf("Validate() must reject preserve_account_on_429_retries = %d", retries)
+		}
+	}
+}
+
 func TestLoadDefaultOpenAIWSConfig(t *testing.T) {
 	resetViperWithJWTSecret(t)
 

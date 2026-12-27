@@ -493,14 +493,14 @@ func TestOpenAI429PreservesAccountHealth(t *testing.T) {
 			svc.ensureOpenAIAccountScheduler()
 			payload := []byte(`{"error":{"code":"route_rate_limit_exceeded","message":"Rate limit exceeded"}}`)
 			headers := http.Header{"Retry-After": []string{"8"}}
-			for attempt := 0; attempt < 3; attempt++ {
+			for attempt := 0; attempt < defaultPreserveAccountOn429Retries; attempt++ {
 				disabled := svc.handleOpenAIAccountUpstreamError(context.Background(), account, http.StatusTooManyRequests, headers, payload)
 				require.False(t, disabled)
 				err := svc.newOpenAIAccountFailoverError(account, "gpt-6-sol", http.StatusTooManyRequests, headers, payload, "Rate limit exceeded", disabled, true)
 				require.False(t, err.ShouldRetryNextAccount())
 				require.True(t, err.RetryableOnSameAccount)
-				require.Equal(t, 3, err.SameAccountRetryLimit(0))
-				require.Equal(t, 3, err.SameAccountRetryMax)
+				require.Equal(t, defaultPreserveAccountOn429Retries, err.SameAccountRetryLimit(0))
+				require.Equal(t, defaultPreserveAccountOn429Retries, err.SameAccountRetryMax)
 				require.Equal(t, 8*time.Second, err.SameAccountRetryDelay)
 				require.False(t, err.ShouldReportAccountScheduleFailure())
 				require.Equal(t, http.StatusTooManyRequests, err.ClientStatusCode)

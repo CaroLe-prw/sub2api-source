@@ -342,6 +342,9 @@ func openAICapacityShedAllowsSameAccountRetry(upstreamRetryAfter time.Duration) 
 func openAIRequestScopedRetryDelay(responseHeaders http.Header, responseBody []byte) time.Duration {
 	delay, ok := parseUpstreamRetryAfterDelay(responseHeaders, responseBody)
 	if !ok || delay <= 0 {
+		delay, ok = parseUpstreamTryAgainInDelay(responseBody)
+	}
+	if !ok || delay <= 0 {
 		return 0
 	}
 	if delay > openAIRequestScopedRetryMaxDelay {
@@ -637,8 +640,9 @@ func (s *OpenAIGatewayService) newOpenAIAccountFailoverErrorWithClassificationHe
 		failoverErr.NextAccountAction = NextAccountStop
 		failoverErr.RequestScopedTransient = true
 		failoverErr.RetryableOnSameAccount = true
-		failoverErr.MinimumSameAccountRetries = 3
-		failoverErr.SameAccountRetryMax = 3
+		retries := s.preserveOpenAIAccountOn429Retries()
+		failoverErr.MinimumSameAccountRetries = retries
+		failoverErr.SameAccountRetryMax = retries
 		failoverErr.SameAccountRetryDelay = openAIRequestScopedRetryDelay(responseHeaders, responseBody)
 		failoverErr.RetryableOnSameAccountIfNoOtherAccount = false
 		failoverErr.ClientStatusCode = http.StatusTooManyRequests

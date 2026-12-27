@@ -18,6 +18,9 @@ const (
 	openAIStopSchedulingBridgeCooldown    = 2 * time.Minute
 	openAIOAuth429StormWindow             = 10 * time.Second
 	openAIOAuth429StormMaxAccountSwitches = 1
+
+	defaultPreserveAccountOn429Retries = 6
+	maxPreserveAccountOn429Retries     = 10
 )
 
 // OpenAIOAuth429FailoverState tracks the request-local follow-up budget after
@@ -92,6 +95,20 @@ func isOpenAIAccount(account *Account) bool {
 func (s *OpenAIGatewayService) preserveOpenAIAccountOn429(account *Account, statusCode int) bool {
 	return s != nil && s.cfg != nil && s.cfg.Gateway.OpenAIScheduler.PreserveAccountOn429 &&
 		account != nil && account.Platform == PlatformOpenAI && statusCode == http.StatusTooManyRequests
+}
+
+func (s *OpenAIGatewayService) preserveOpenAIAccountOn429Retries() int {
+	if s == nil || s.cfg == nil {
+		return defaultPreserveAccountOn429Retries
+	}
+	retries := s.cfg.Gateway.OpenAIScheduler.PreserveAccountOn429Retries
+	if retries <= 0 {
+		return defaultPreserveAccountOn429Retries
+	}
+	if retries > maxPreserveAccountOn429Retries {
+		return maxPreserveAccountOn429Retries
+	}
+	return retries
 }
 
 // handleOpenAIAccountUpstreamError expects canonicalModel to be the model used

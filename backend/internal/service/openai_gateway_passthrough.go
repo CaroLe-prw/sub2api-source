@@ -2845,6 +2845,8 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthroughWithFirstOutput
 	usage := &OpenAIUsage{}
 	imageCounter := newOpenAIImageOutputCounter()
 	var firstTokenMs *int
+	var siwcFirstResponseMs *int
+	isSIWC := account != nil && account.IsSIWCEnabled()
 	responseID := ""
 	ttftMode := s.openAITTFTMode(ctx)
 	clientDisconnected := false
@@ -3006,9 +3008,13 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthroughWithFirstOutput
 
 	needModelReplace := strings.TrimSpace(originalModel) != "" && strings.TrimSpace(mappedModel) != "" && strings.TrimSpace(originalModel) != strings.TrimSpace(mappedModel)
 	resultWithUsage := func() *openaiStreamingResultPassthrough {
+		recordedFirstTokenMs := firstTokenMs
+		if siwcFirstResponseMs != nil {
+			recordedFirstTokenMs = siwcFirstResponseMs
+		}
 		return &openaiStreamingResultPassthrough{
 			usage:            usage,
-			firstTokenMs:     firstTokenMs,
+			firstTokenMs:     recordedFirstTokenMs,
 			responseID:       responseID,
 			clientDisconnect: clientDisconnected || (c != nil && c.Request != nil && c.Request.Context().Err() != nil),
 			imageCount:       imageCounter.Count(),
@@ -3227,6 +3233,13 @@ func (s *OpenAIGatewayService) handleStreamingResponsePassthroughWithFirstOutput
 				!sawFailedEvent && !semanticOutputSeen && !clientOutputStarted &&
 				openAIResponsesCompletedEventIsEmpty(dataBytes, usage) {
 				return resultWithUsage(), newOpenAIResponsesEmptyCompletedFailoverError(c, account, upstreamRequestID)
+			}
+			// For SIWC streams, record first_token_ms from the first upstream response
+			// event without disarming firstOutputTimer or changing failover semantics.
+			if siwcFirstResponseMs == nil && isSIWC && trimmedData != "" && trimmedData != "[DONE]" &&
+				eventType != "response.failed" && eventType != "error" && eventType != "keepalive" {
+				ms := int(time.Since(startTime).Milliseconds())
+				siwcFirstResponseMs = &ms
 			}
 			if firstTokenMs == nil && openAIStreamDataStartsTTFT(trimmedData, eventType, forceFlushFailedEvent, ttftMode) {
 				ms := int(time.Since(startTime).Milliseconds())
