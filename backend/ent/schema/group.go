@@ -286,7 +286,7 @@ func (Group) Fields() []ent.Field {
 			Comment("是否对此分组的 SIWC 请求估算缓存写入 Token"),
 		field.Bool("cache_write_as_read").
 			Default(false).
-			Comment("是否将此分组 OpenAI API Key 账号的缓存写入 Token 计入缓存读取"),
+			Comment("是否将此分组 OpenAI API Key 账号的缓存写入 Token 计入普通输入"),
 		field.Bool("allow_candy_failed_accounts").
 			Default(false).
 			Comment("是否允许此分组继续调度因糖果检测连续答错而暂停的账号"),

@@ -298,8 +298,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		logServiceTierBillingDowngrade("service.openai_gateway", account, result.RequestID, ApplyOpenAIServiceTierBillingResolution(billingAccount, result))
 	}
 
-	if cacheWriteAsReadEnabled(account, apiKeyGroup(apiKey)) {
-		result = withCacheWriteAsRead(result)
+	upstreamResult := result
+	if cacheWriteAsInputEnabled(account, apiKeyGroup(apiKey)) && result.Usage.billingUsageTokens().CacheCreationTokens > 0 {
+		result = withCacheWriteAsInput(result)
 	}
 
 	// OpenAI input_tokens 是总输入，包含缓存读取和缓存写入明细。
@@ -465,6 +466,25 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		}
 	}
 
+	accountTotalCost := 0.0
+	if cost != nil {
+		accountTotalCost = cost.TotalCost
+	}
+	accountTokens := tokens
+	if upstreamResult != result {
+		accountTokens = upstreamResult.Usage.billingUsageTokens()
+		accountCost, accountCostErr := s.calculateOpenAIRecordUsageCost(
+			ctx, upstreamResult, apiKey, billingModels, multiplier, imageMultiplier,
+			videoMultiplier, baseMultiplier, accountTokens, serviceTier, longContextBillingGate, modelLongContextExempt, pricingAt,
+		)
+		if accountCostErr != nil && !isUsagePricingUnavailableError(accountCostErr) {
+			return accountCostErr
+		}
+		if accountCostErr == nil && accountCost != nil {
+			accountTotalCost = accountCost.TotalCost
+		}
+	}
+
 	// Determine billing type
 	isSubscriptionBilling := subscription != nil && apiKey.Group != nil && apiKey.Group.IsSubscriptionType()
 	billingType := BillingTypeBalance
@@ -627,9 +647,12 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	if apiKey.GroupID != nil {
 		applyAccountStatsCostWithTurns(ctx, usageLog, s.channelService, s.billingService,
 			account.ID, *apiKey.GroupID, result.UpstreamModel, result.Model,
-			tokens, result.TurnUsages, cost.TotalCost, pricingAt,
+			accountTokens, upstreamResult.TurnUsages, accountTotalCost, pricingAt,
 			accountStatsLongContextPricingEnabled(longContextBillingGate) && !modelLongContextExempt, 1,
 		)
+	}
+	if upstreamResult != result && usageLog.AccountStatsCost == nil && accountTotalCost > 0 {
+		usageLog.AccountStatsCost = &accountTotalCost
 	}
 
 	simpleModeKeyRateLimitOnly := simpleModeKeyRateLimitBillingEnabled(s.cfg, apiKey)
@@ -642,6 +665,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
 		Cost:                       cost,
+		AccountTotalCost:           &accountTotalCost,
 		User:                       user,
 		APIKey:                     apiKey,
 		Account:                    account,
