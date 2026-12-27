@@ -14,6 +14,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 	"github.com/tidwall/gjson"
@@ -616,6 +617,7 @@ func TestForwardAlphaSearchAPIKeyEndpointNotFoundFailsOver(t *testing.T) {
 			"api_key":  "sk-test",
 			"base_url": "https://relay.example",
 		},
+		Extra: map[string]any{openai_compat.ExtraKeyResponsesSupported: false},
 	}
 
 	result, err := service.ForwardAlphaSearch(context.Background(), c, account, body)

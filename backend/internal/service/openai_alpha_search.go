@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -11,8 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
+	"go.uber.org/zap"
 )
 
 const (
@@ -32,6 +35,7 @@ func (s *OpenAIGatewayService) ForwardAlphaSearch(ctx context.Context, c *gin.Co
 	if s == nil || c == nil || account == nil {
 		return nil, fmt.Errorf("service, context, and account are required")
 	}
+	ClearActualOpenAIUpstreamEndpoint(c)
 	if _, err := s.prepareCodexAccountIdentitySource(ctx, c, account); err != nil {
 		return nil, err
 	}
@@ -80,6 +84,10 @@ func (s *OpenAIGatewayService) ForwardAlphaSearch(ctx context.Context, c *gin.Co
 		return s.forwardAlphaSearchViaResponsesWebSearch(ctx, c, account, body, token, proxyURL, requestedModel, upstreamModel)
 	}
 
+	if s.shouldSkipAlphaSearchEndpoint(account) {
+		return s.forwardAlphaSearchViaResponsesWebSearch(ctx, c, account, body, token, proxyURL, requestedModel, upstreamModel)
+	}
+
 	req, err := s.buildOpenAIAlphaSearchRequest(ctx, c, account, body, token)
 	if err != nil {
 		return nil, err
@@ -96,6 +104,13 @@ func (s *OpenAIGatewayService) ForwardAlphaSearch(ctx context.Context, c *gin.Co
 	respBody, err := ReadUpstreamResponseBody(resp.Body, s.cfg, c, openAITooLargeError)
 	if err != nil {
 		return nil, fmt.Errorf("read alpha search response: %w", err)
+	}
+
+	if isOpenAIAlphaSearchEndpointUnsupported(account, resp.StatusCode) && canFallbackAlphaSearchToResponses(account) {
+		s.markAlphaSearchEndpointUnsupported(account)
+		logger.FromContext(ctx).Info("openai_alpha_search.responses_fallback",
+			zap.Int64("account_id", account.ID), zap.Int("upstream_status", resp.StatusCode))
+		return s.forwardAlphaSearchViaResponsesWebSearch(ctx, c, account, body, token, proxyURL, requestedModel, upstreamModel)
 	}
 
 	if resp.StatusCode >= http.StatusBadRequest {
@@ -223,6 +238,10 @@ func (s *OpenAIGatewayService) forwardAlphaSearchViaResponsesWebSearch(
 		}
 	}
 
+	if err := alphaSearchResponsesFallbackRejection(account, resp, respBody); err != nil {
+		return nil, err
+	}
+
 	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
 		writeOpenAIPassthroughResponseHeaders(c.Writer.Header(), resp.Header, s.responseHeaderFilter)
 		contentType := resp.Header.Get("Content-Type")
@@ -237,6 +256,14 @@ func (s *OpenAIGatewayService) forwardAlphaSearchViaResponsesWebSearch(
 		s.UpdateCodexUsageSnapshotFromHeaders(ctx, account.ID, resp.Header)
 	}
 	alphaRespBody, err := openAIAlphaSearchResponseFromResponsesSSE(respBody)
+	if account.Type == AccountTypeAPIKey {
+		if err == nil && !alphaSearchResponsesPerformedSearch(respBody, alphaRespBody) {
+			err = errors.New("upstream returned no web search activity")
+		}
+		if err != nil {
+			return nil, newAlphaSearchResponsesFallbackFailure(err)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -260,6 +287,9 @@ func openAIAlphaSearchSchedulingModel(account *Account, requestedModel string) s
 func (s *OpenAIGatewayService) buildOpenAIAlphaSearchResponsesWebSearchRequest(ctx context.Context, c *gin.Context, account *Account, alphaBody []byte, body []byte, token string) (*http.Request, error) {
 	if account.IsSIWCEnabled() {
 		return s.buildSIWCRequest(ctx, c, body, token)
+	}
+	if account.Type == AccountTypeAPIKey {
+		return s.buildAPIKeyAlphaSearchResponsesRequest(ctx, c, account, body, token)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, chatgptCodexURL, bytes.NewReader(body))
 	if err != nil {
