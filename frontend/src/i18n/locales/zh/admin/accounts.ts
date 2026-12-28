@@ -1009,6 +1009,9 @@ export default {
         flattenNamespaces: '摊平 Codex namespace 工具（兼容）',
         flattenNamespacesDesc:
           '默认关闭：/responses 上的 namespace 工具声明原样转发，这正是 ChatGPT Codex 后端期望的形态。仅当该 OAuth 账号指向不认识 namespace 的兼容上游时才开启——摊平会把工具改名为 namespace__tool，使按 functions.<命名空间>.<工具> 寻址的模型（如 gpt-5.6 多智能体）无法调用。压缩（compact）请求不受该开关影响，始终摊平。',
+        siwcUpstream: '上游使用订阅共享协议（SIWC 改写）',
+        siwcUpstreamDesc:
+          '默认关闭。仅当该 API Key 账号的上游是 ChatGPT 订阅共享通道时开启：请求会按 SIWC 协议改写（摊平 collaboration namespace、明文协商、转换 agent_message、移除上游不支持的字段），但仍使用本账号的 Base URL 和 API Key。开启后该账号不再承接带加密 agent 历史的请求。',
         longContextBilling: 'API 长上下文计费',
         longContextBillingDesc: '默认关闭。仅当该账号的上游会按模型阈值收取 OpenAI API 长上下文费率时开启。',
         forceFastMode: '强制上游 Fast 模式',

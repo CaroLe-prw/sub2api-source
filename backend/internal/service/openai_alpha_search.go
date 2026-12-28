@@ -286,7 +286,14 @@ func openAIAlphaSearchSchedulingModel(account *Account, requestedModel string) s
 
 func (s *OpenAIGatewayService) buildOpenAIAlphaSearchResponsesWebSearchRequest(ctx context.Context, c *gin.Context, account *Account, alphaBody []byte, body []byte, token string) (*http.Request, error) {
 	if account.IsSIWCEnabled() {
-		return s.buildSIWCRequest(ctx, c, body, token)
+		return s.buildSIWCRequest(ctx, c, body, token, openaiPlatformAPIURL)
+	}
+	if account.UsesSIWCProtocolRewrite() {
+		targetURL, err := s.resolveAPIKeyResponsesTargetURL(account)
+		if err != nil {
+			return nil, err
+		}
+		return s.buildSIWCRequest(ctx, c, body, token, targetURL)
 	}
 	if account.Type == AccountTypeAPIKey {
 		return s.buildAPIKeyAlphaSearchResponsesRequest(ctx, c, account, body, token)

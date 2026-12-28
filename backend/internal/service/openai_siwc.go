@@ -21,6 +21,8 @@ import (
 
 const OpenAISIWCEnabledKey = "openai_siwc"
 
+const OpenAISIWCUpstreamKey = "openai_siwc_upstream"
+
 const maxOpenAISIWCCallbackURL = 8192
 
 type OpenAISIWCRepository interface {
@@ -102,6 +104,10 @@ func NewOpenAISIWCService(
 
 func (a *Account) IsSIWCEnabled() bool {
 	return a != nil && a.Platform == PlatformOpenAI && a.Type == AccountTypeOAuth && !a.IsShadow() && !a.IsOpenAIPersonalAccessToken() && !a.IsOpenAIAgentIdentity() && a.Extra[OpenAISIWCEnabledKey] == true
+}
+
+func (a *Account) UsesSIWCProtocolRewrite() bool {
+	return a != nil && a.Platform == PlatformOpenAI && a.Type == AccountTypeAPIKey && !a.IsShadow() && a.Extra[OpenAISIWCUpstreamKey] == true
 }
 
 func (s *OpenAISIWCService) ready() error {

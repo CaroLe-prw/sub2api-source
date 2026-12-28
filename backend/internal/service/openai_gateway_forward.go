@@ -1642,7 +1642,14 @@ func shouldForwardOpenAIResponsesViaRawChatCompletions(account *Account) bool {
 
 func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.Context, account *Account, body []byte, token string, isStream bool, promptCacheKey string, isCodexCLI bool) (*http.Request, error) {
 	if account.IsSIWCEnabled() {
-		return s.buildSIWCRequest(ctx, c, body, token)
+		return s.buildSIWCRequest(ctx, c, body, token, openaiPlatformAPIURL)
+	}
+	if account.UsesSIWCProtocolRewrite() {
+		targetURL, err := s.resolveAPIKeyResponsesTargetURL(account)
+		if err != nil {
+			return nil, err
+		}
+		return s.buildSIWCRequest(ctx, c, body, token, targetURL)
 	}
 	var err error
 	body, err = applyOpenAIAccountForceFastModeToBody(account, body)
@@ -1664,24 +1671,11 @@ func (s *OpenAIGatewayService) buildUpstreamRequest(ctx context.Context, c *gin.
 		}
 	case AccountTypeAPIKey:
 		// API Key accounts use Platform API or custom base URL
-		baseURL := account.GetOpenAIBaseURL()
-		if account.UsesNativeCNResponses() && account.IsAdaptiveAPIProtocol() {
-			baseURL = account.GetCNProtocolBaseURL(APIProtocolResponses)
+		resolvedURL, err := s.resolveAPIKeyResponsesTargetURL(account)
+		if err != nil {
+			return nil, err
 		}
-		if baseURL == "" {
-			if account.IsMultiProtocolAPIKey() {
-				// 多协议网关缺 base 时必须显式失败：回落官方域名会把第三方 key
-				// 明文发到 api.openai.com。
-				return nil, fmt.Errorf("account %d has no openai responses base url", account.ID)
-			}
-			targetURL = openaiPlatformAPIURL
-		} else {
-			validatedURL, err := s.validateUpstreamBaseURL(baseURL)
-			if err != nil {
-				return nil, err
-			}
-			targetURL = buildOpenAIResponsesURLForPlatform(account.Platform, validatedURL)
-		}
+		targetURL = resolvedURL
 	default:
 		targetURL = openaiPlatformAPIURL
 	}

@@ -1299,6 +1299,50 @@ describe('EditAccountModal', () => {
     )
   })
 
+  it('loads and clears the APIKey-only SIWC upstream toggle', async () => {
+    const account = buildAccount()
+    account.extra = {
+      openai_siwc_upstream: true
+    }
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateAccountMock.mockResolvedValue(account)
+
+    const wrapper = mountModal(account)
+    const toggle = wrapper.get('[data-testid="edit-openai-siwc-upstream-toggle"]')
+    expect(toggle.attributes('aria-checked')).toBe('true')
+
+    await toggle.trigger('click')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+
+    expect(updateAccountMock).toHaveBeenCalledTimes(1)
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra).not.toHaveProperty('openai_siwc_upstream')
+  })
+
+  it('submits the APIKey-only SIWC upstream toggle when switched on', async () => {
+    const account = buildAccount()
+    updateAccountMock.mockReset()
+    checkMixedChannelRiskMock.mockReset()
+    checkMixedChannelRiskMock.mockResolvedValue({ has_risk: false })
+    updateAccountMock.mockResolvedValue(account)
+
+    const wrapper = mountModal(account)
+    await wrapper.get('[data-testid="edit-openai-siwc-upstream-toggle"]').trigger('click')
+    await wrapper.get('form#edit-account-form').trigger('submit.prevent')
+
+    expect(updateAccountMock).toHaveBeenCalledTimes(1)
+    expect(updateAccountMock.mock.calls[0]?.[1]?.extra?.openai_siwc_upstream).toBe(true)
+  })
+
+  it('hides the SIWC upstream toggle for OpenAI OAuth accounts', async () => {
+    const account = buildAccount()
+    account.type = 'oauth'
+    const wrapper = mountModal(account)
+
+    expect(wrapper.find('[data-testid="edit-openai-siwc-upstream-toggle"]').exists()).toBe(false)
+  })
+
   it('loads the Codex request compression toggle and writes false when it is cleared', async () => {
     const account = buildAccount()
     account.type = 'oauth'

@@ -878,6 +878,9 @@ export default {
         flattenNamespaces: 'Flatten Codex namespace tools (compatibility)',
         flattenNamespacesDesc:
           'Disabled by default: Codex namespace tool declarations are forwarded as-is on /responses, which is what the ChatGPT Codex backend expects. Enable only when this OAuth account is routed to a relay that rejects namespace tools — flattening renames them to namespace__tool, which breaks models that address collaboration tools as functions.<namespace>.<tool>. Compaction requests always flatten regardless of this switch.',
+        siwcUpstream: 'Upstream uses the subscription-sharing protocol (SIWC rewrite)',
+        siwcUpstreamDesc:
+          'Disabled by default. Enable only when this API key account\'s upstream is a ChatGPT subscription-sharing channel: requests are rewritten for SIWC (collaboration namespaces flattened, plaintext negotiation, agent_message conversion, unsupported fields removed) while still using this account\'s Base URL and API key. Once enabled, this account no longer accepts requests carrying encrypted agent history.',
         longContextBilling: 'API long-context pricing',
         longContextBillingDesc:
           'Disabled by default. Enable only when this account\'s upstream charges OpenAI API long-context rates above the model threshold.',

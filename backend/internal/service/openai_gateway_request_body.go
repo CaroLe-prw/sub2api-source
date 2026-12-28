@@ -67,6 +67,26 @@ func buildOpenAIResponsesURLForPlatform(platform string, base string) string {
 	return buildOpenAIResponsesURL(base)
 }
 
+func (s *OpenAIGatewayService) resolveAPIKeyResponsesTargetURL(account *Account) (string, error) {
+	baseURL := account.GetOpenAIBaseURL()
+	if account.UsesNativeCNResponses() && account.IsAdaptiveAPIProtocol() {
+		baseURL = account.GetCNProtocolBaseURL(APIProtocolResponses)
+	}
+	if baseURL == "" {
+		if account.IsMultiProtocolAPIKey() {
+			// 多协议网关缺 base 时必须显式失败：回落官方域名会把第三方 key
+			// 明文发到 api.openai.com。
+			return "", fmt.Errorf("account %d has no openai responses base url", account.ID)
+		}
+		return openaiPlatformAPIURL, nil
+	}
+	validatedURL, err := s.validateUpstreamBaseURL(baseURL)
+	if err != nil {
+		return "", err
+	}
+	return buildOpenAIResponsesURLForPlatform(account.Platform, validatedURL), nil
+}
+
 func shouldPreserveOpenAIResponsesNoneReasoningEffort(account *Account) bool {
 	if account == nil {
 		return false

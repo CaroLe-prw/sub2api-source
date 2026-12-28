@@ -2211,6 +2211,9 @@ func (a *Account) SupportsOpenAIEndpointCapability(capability OpenAIEndpointCapa
 		if a.Platform != PlatformOpenAI {
 			return false
 		}
+		if a.IsSIWCEnabled() || a.UsesSIWCProtocolRewrite() {
+			return false
+		}
 		fallthrough
 	case OpenAIEndpointCapabilityNonSIWCResponses:
 		if a.IsSIWCEnabled() {

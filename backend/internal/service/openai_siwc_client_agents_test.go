@@ -92,7 +92,7 @@ func TestSIWCClientAgentsEveryConfiguredModelSameRequestPath(t *testing.T) {
 	for _, model := range []string{"gpt-5.6-luna", "gpt-5.6-terra", "gpt-5.6-sol", "gpt-6-luna", "gpt-6-sol", "gpt-6-astra", "gpt-6.1-terra", "gpt-6.1-sol"} {
 		t.Run(model, func(t *testing.T) {
 			c := clientAgentTestContext()
-			req, err := (&OpenAIGatewayService{}).buildSIWCRequest(context.Background(), c, []byte(strings.Replace(clientAgentFixture, "gpt-5.6-luna", model, 1)), "fixture-token")
+			req, err := (&OpenAIGatewayService{}).buildSIWCRequest(context.Background(), c, []byte(strings.Replace(clientAgentFixture, "gpt-5.6-luna", model, 1)), "fixture-token", openaiPlatformAPIURL)
 			require.NoError(t, err)
 			wire, err := io.ReadAll(req.Body)
 			require.NoError(t, err)
@@ -234,7 +234,7 @@ func TestSIWCClientAgentsDesktopAdditionalTools(t *testing.T) {
 			raw, err := json.Marshal(request)
 			require.NoError(t, err)
 			c := clientAgentTestContext()
-			req, err := (&OpenAIGatewayService{}).buildSIWCRequest(context.Background(), c, raw, "fixture-token")
+			req, err := (&OpenAIGatewayService{}).buildSIWCRequest(context.Background(), c, raw, "fixture-token", openaiPlatformAPIURL)
 			require.NoError(t, err)
 			wire, err := io.ReadAll(req.Body)
 			require.NoError(t, err)
@@ -287,3 +287,69 @@ func siwcTestSlice(t *testing.T, v any) []any {
 	require.True(t, ok)
 	return a
 }
+
+func TestAPIKeySIWCProtocolRewriteFlag(t *testing.T) {
+	apiKey := &Account{ID: 1, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, Extra: map[string]any{}}
+	require.False(t, apiKey.UsesSIWCProtocolRewrite())
+	require.False(t, apiKey.IsSIWCEnabled())
+
+	apiKey.Extra[OpenAISIWCUpstreamKey] = true
+	require.True(t, apiKey.UsesSIWCProtocolRewrite())
+	require.False(t, apiKey.IsSIWCEnabled())
+
+	oauth := &Account{ID: 2, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Extra: map[string]any{OpenAISIWCEnabledKey: true}}
+	require.False(t, oauth.UsesSIWCProtocolRewrite())
+	require.True(t, oauth.IsSIWCEnabled())
+
+	shadow := &Account{ID: 3, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, ParentAccountID: ptrInt64(9), Extra: map[string]any{OpenAISIWCUpstreamKey: true}}
+	require.False(t, shadow.UsesSIWCProtocolRewrite())
+
+	other := &Account{ID: 4, Platform: PlatformAnthropic, Type: AccountTypeAPIKey, Extra: map[string]any{OpenAISIWCUpstreamKey: true}}
+	require.False(t, other.UsesSIWCProtocolRewrite())
+}
+
+func TestAPIKeySIWCProtocolRewriteBuildsUpstreamRequest(t *testing.T) {
+	account := &Account{
+		ID: 7, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "sk-test", "base_url": "https://relay.example.com"},
+		Extra:       map[string]any{OpenAISIWCUpstreamKey: true},
+	}
+	c := clientAgentTestContext()
+	req, err := (&OpenAIGatewayService{}).buildUpstreamRequest(context.Background(), c, account, []byte(clientAgentFixture), "sk-test", true, "", false)
+	require.NoError(t, err)
+	require.Equal(t, "https://relay.example.com/v1/responses", req.URL.String())
+	require.Equal(t, "Bearer sk-test", req.Header.Get("Authorization"))
+	wire, err := io.ReadAll(req.Body)
+	require.NoError(t, err)
+	require.False(t, gjson.GetBytes(wire, `tools.#(name=="collaboration")`).Exists())
+	require.Equal(t, "collaboration__spawn_agent", gjson.GetBytes(wire, `tools.#(name=="functions").tools.0.name`).String())
+	require.True(t, gjson.GetBytes(wire, "stream").Bool())
+	require.False(t, gjson.GetBytes(wire, "store").Bool())
+}
+
+func TestAPIKeySIWCProtocolRewriteConvertsEncryptedAgentMessage(t *testing.T) {
+	account := &Account{
+		ID: 7, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "sk-test", "base_url": "https://relay.example.com"},
+		Extra:       map[string]any{OpenAISIWCUpstreamKey: true},
+	}
+	body := `{"model":"gpt-6-sol","input":[{"type":"agent_message","author":"parent","recipient":"child","content":[{"type":"input_text","text":"envelope"},{"type":"encrypted_content","encrypted_content":"opaque"}]}]}`
+	req, err := (&OpenAIGatewayService{}).buildUpstreamRequest(context.Background(), clientAgentTestContext(), account, []byte(body), "sk-test", true, "", false)
+	require.ErrorContains(t, err, "OPENAI_SIWC_UNSUPPORTED_INPUT")
+	require.Nil(t, req)
+}
+
+func TestAPIKeySIWCProtocolRewriteDisabledKeepsPlainForward(t *testing.T) {
+	account := &Account{
+		ID: 7, Platform: PlatformOpenAI, Type: AccountTypeAPIKey,
+		Credentials: map[string]any{"api_key": "sk-test", "base_url": "https://relay.example.com"},
+		Extra:       map[string]any{},
+	}
+	req, err := (&OpenAIGatewayService{}).buildUpstreamRequest(context.Background(), clientAgentTestContext(), account, []byte(clientAgentFixture), "sk-test", true, "", false)
+	require.NoError(t, err)
+	wire, err := io.ReadAll(req.Body)
+	require.NoError(t, err)
+	require.Equal(t, "namespace", gjson.GetBytes(wire, "tools.0.type").String())
+}
+
+func ptrInt64(v int64) *int64 { return &v }

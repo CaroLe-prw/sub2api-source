@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -203,12 +204,15 @@ func convertSIWCAgentMessage(item map[string]any) (map[string]any, error) {
 	return map[string]any{"type": "message", "role": "developer", "content": content}, nil
 }
 
-func (s *OpenAIGatewayService) buildSIWCRequest(ctx context.Context, c *gin.Context, body []byte, token string) (*http.Request, error) {
+func (s *OpenAIGatewayService) buildSIWCRequest(ctx context.Context, c *gin.Context, body []byte, token, targetURL string) (*http.Request, error) {
 	if suffix := openAIResponsesRequestPathSuffix(c); suffix != "" {
 		return nil, infraerrors.BadRequest("OPENAI_SIWC_UNSUPPORTED_ENDPOINT", "SIWC supports /v1/responses; compact and other endpoints are unavailable")
 	}
 	if token == "" {
 		return nil, infraerrors.BadRequest("OPENAI_SIWC_AUTH_REQUIRED", "Authorize SIWC for this account first")
+	}
+	if strings.TrimSpace(targetURL) == "" {
+		return nil, fmt.Errorf("siwc request target url is empty")
 	}
 	protocolBody, err := prepareSIWCProtocol(c, body)
 	if err != nil {
@@ -227,7 +231,7 @@ func (s *OpenAIGatewayService) buildSIWCRequest(ctx context.Context, c *gin.Cont
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.openai.com/v1/responses", bytes.NewReader(normalized))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, targetURL, bytes.NewReader(normalized))
 	if err != nil {
 		return nil, err
 	}
