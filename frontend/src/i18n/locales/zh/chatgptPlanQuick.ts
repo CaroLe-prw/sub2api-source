@@ -32,8 +32,4 @@ export default {
   cancel: '取消',
   closeDone: '关闭',
   addAnother: '继续添加',
-  proxyHint: '将自动绑定账号最少的可用代理，每个代理最多自动绑定 5 个账号，授权和后续请求都使用该代理。',
-  proxyAssigned: '已绑定代理：{name}',
-  proxyPoolEmpty: '没有启用且未过期的代理，请先在代理管理中添加代理。',
-  proxyPoolFull: '所有可用代理都已绑定 5 个账号，请先添加代理，或删除不再使用的账号。',
 }

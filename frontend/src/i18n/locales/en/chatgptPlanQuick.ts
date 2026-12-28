@@ -32,8 +32,4 @@ export default {
   cancel: 'Cancel',
   closeDone: 'Close',
   addAnother: 'Add another',
-  proxyHint: 'The available proxy with the fewest accounts is bound automatically, up to 5 accounts per proxy. Authorization and later requests use this proxy.',
-  proxyAssigned: 'Bound proxy: {name}',
-  proxyPoolEmpty: 'No active, unexpired proxy is available. Add a proxy in proxy management first.',
-  proxyPoolFull: 'Every available proxy already has 5 accounts. Add a proxy or delete accounts you no longer use.',
 }

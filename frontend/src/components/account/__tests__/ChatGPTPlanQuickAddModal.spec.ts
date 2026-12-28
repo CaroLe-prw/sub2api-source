@@ -73,11 +73,19 @@ async function submit(wrapper: ReturnType<typeof mountModal>) {
   return createMock.mock.calls[0][0]
 }
 
-describe('ChatGPTPlanQuickAddModal model whitelist', () => {
+describe('ChatGPTPlanQuickAddModal', () => {
   beforeEach(() => {
     createMock.mockReset().mockResolvedValue({ id: 7 })
     setSchedulableMock.mockReset().mockResolvedValue(undefined)
     authorizeMock.mockReset().mockResolvedValue({ auth_url: 'https://auth', session_id: 's' })
+  })
+
+  it('starts authorization without selecting a proxy', async () => {
+    const payload = await submit(mountModal())
+    expect(payload).not.toHaveProperty('proxy_mode')
+    expect(payload).not.toHaveProperty('proxy_id')
+    expect(setSchedulableMock).toHaveBeenCalledWith(7, false)
+    expect(authorizeMock).toHaveBeenCalledWith(7)
   })
 
   it('prefills the ChatGPT plan models and sends them as an identity mapping', async () => {
@@ -113,33 +121,5 @@ describe('ChatGPTPlanQuickAddModal model whitelist', () => {
     await wrapper.get('[data-testid="clear"]').trigger('click')
     const payload = await submit(wrapper)
     expect(payload.credentials).toEqual({ email: 'user@example.com' })
-  })
-})
-
-describe('ChatGPTPlanQuickAddModal automatic proxy', () => {
-  beforeEach(() => {
-    createMock.mockReset().mockResolvedValue({ id: 7, proxy_id: 3 })
-    setSchedulableMock.mockReset().mockResolvedValue({ id: 7, proxy_id: 3, proxy: { id: 3, name: 'JP-01' } })
-    authorizeMock.mockReset().mockResolvedValue({ auth_url: 'https://auth', session_id: 's' })
-  })
-
-  it('requests an automatic proxy and shows it before authorization', async () => {
-    const wrapper = mountModal()
-    const payload = await submit(wrapper)
-    expect(payload.proxy_mode).toBe('siwc_auto')
-    expect(payload).not.toHaveProperty('proxy_id')
-    expect(authorizeMock).toHaveBeenCalledWith(7)
-    expect(wrapper.find('[data-testid="chatgpt-plan-quick-proxy"]').exists()).toBe(true)
-  })
-
-  it.each([
-    ['PROXY_POOL_FULL', 'chatgptPlanQuick.proxyPoolFull'],
-    ['PROXY_POOL_EMPTY', 'chatgptPlanQuick.proxyPoolEmpty'],
-  ])('explains %s and does not start authorization', async (reason, expected) => {
-    createMock.mockReset().mockRejectedValue({ status: 400, reason, message: 'server message' })
-    const wrapper = mountModal()
-    await submit(wrapper)
-    expect(wrapper.get('[role="alert"]').text()).toBe(expected)
-    expect(authorizeMock).not.toHaveBeenCalled()
   })
 })

@@ -301,7 +301,7 @@ func TestAPIKeySIWCProtocolRewriteFlag(t *testing.T) {
 	require.False(t, oauth.UsesSIWCProtocolRewrite())
 	require.True(t, oauth.IsSIWCEnabled())
 
-	shadow := &Account{ID: 3, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, ParentAccountID: ptrInt64(9), Extra: map[string]any{OpenAISIWCUpstreamKey: true}}
+	shadow := &Account{ID: 3, Platform: PlatformOpenAI, Type: AccountTypeAPIKey, ParentAccountID: &apiKey.ID, Extra: map[string]any{OpenAISIWCUpstreamKey: true}}
 	require.False(t, shadow.UsesSIWCProtocolRewrite())
 
 	other := &Account{ID: 4, Platform: PlatformAnthropic, Type: AccountTypeAPIKey, Extra: map[string]any{OpenAISIWCUpstreamKey: true}}
@@ -351,5 +351,3 @@ func TestAPIKeySIWCProtocolRewriteDisabledKeepsPlainForward(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "namespace", gjson.GetBytes(wire, "tools.0.type").String())
 }
-
-func ptrInt64(v int64) *int64 { return &v }

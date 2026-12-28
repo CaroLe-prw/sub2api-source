@@ -4,7 +4,6 @@
       <p class="input-hint">{{ t('chatgptPlanQuick.intro') }}</p>
 
       <template v-if="step === 'form'">
-        <p class="input-hint" data-testid="chatgpt-plan-quick-proxy-hint">{{ t('chatgptPlanQuick.proxyHint') }}</p>
         <div>
           <label class="input-label" for="chatgpt-plan-quick-email">{{ t('chatgptPlanQuick.email') }}</label>
           <input
@@ -95,7 +94,6 @@
 
       <template v-else-if="step === 'authorize' && authorization">
         <p class="text-sm">{{ t('chatgptPlanQuick.loginAs', { email }) }}</p>
-        <p v-if="proxyName" class="input-hint" data-testid="chatgpt-plan-quick-proxy">{{ t('chatgptPlanQuick.proxyAssigned', { name: proxyName }) }}</p>
         <div class="flex flex-wrap gap-2">
           <a
             class="btn btn-primary btn-sm"
@@ -132,7 +130,6 @@
         <p class="text-sm text-emerald-700 dark:text-emerald-300" role="status" data-testid="chatgpt-plan-quick-done">
           {{ t('chatgptPlanQuick.done', { email, id: accountId }) }}
         </p>
-        <p v-if="proxyName" class="input-hint" data-testid="chatgpt-plan-quick-proxy">{{ t('chatgptPlanQuick.proxyAssigned', { name: proxyName }) }}</p>
       </template>
 
       <p v-if="error" role="alert" class="text-sm text-red-600">{{ error }}</p>
@@ -206,7 +203,6 @@ type FingerprintMode = 'off' | 'device' | 'session' | 'full'
 const wsMode = ref<WSMode>('ctx_pool')
 const fingerprintMode = ref<FingerprintMode>('full')
 const accountId = ref<number | null>(null)
-const proxyName = ref('')
 const authorization = ref<ChatGPTPlanAuthorization | null>(null)
 const callback = ref('')
 const busy = ref(false)
@@ -216,9 +212,7 @@ const openaiGroups = computed(() => (props.groups || []).filter((g) => g.platfor
 const validEmail = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value))
 
 function message(cause: unknown): string {
-  const failure = cause as { reason?: string; message?: string; response?: { data?: { message?: string } } }
-  if (failure?.reason === 'PROXY_POOL_EMPTY') return t('chatgptPlanQuick.proxyPoolEmpty')
-  if (failure?.reason === 'PROXY_POOL_FULL') return t('chatgptPlanQuick.proxyPoolFull')
+  const failure = cause as { message?: string; response?: { data?: { message?: string } } }
   return failure?.response?.data?.message || failure?.message || t('chatgptPlan.failed')
 }
 
@@ -233,7 +227,6 @@ function reset() {
   fingerprintMode.value = 'full'
   callback.value = ''
   accountId.value = null
-  proxyName.value = ''
   authorization.value = null
   error.value = ''
 }
@@ -263,7 +256,6 @@ async function start() {
       name: `${email.value} (ChatGPT Plan)`,
       platform: 'openai',
       type: 'oauth',
-      proxy_mode: 'siwc_auto',
       credentials: { email: email.value, ...(modelMapping ? { model_mapping: modelMapping } : {}) },
       concurrency: Math.max(1, concurrency.value || 1),
       priority: 1,
@@ -276,9 +268,7 @@ async function start() {
       ...(groupIds.value.length ? { group_ids: groupIds.value } : {}),
     })
     accountId.value = account.id
-    const paused = await adminAPI.accounts.setSchedulable(account.id, false)
-    const proxyId = paused?.proxy_id ?? account.proxy_id
-    proxyName.value = paused?.proxy?.name || (proxyId ? `#${proxyId}` : '')
+    await adminAPI.accounts.setSchedulable(account.id, false)
     const auth = await authorizeChatGPTPlan(account.id)
     if (!auth?.auth_url || !auth?.session_id) throw new Error(t('chatgptPlan.invalidAuthorization'))
     authorization.value = auth

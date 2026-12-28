@@ -725,12 +725,6 @@ func buildAccountForCreate(input *CreateAccountInput, accountExtra map[string]an
 }
 
 func (s *adminServiceImpl) CreateAccount(ctx context.Context, input *CreateAccountInput) (*Account, error) {
-	if input.ProxyMode == AccountProxyModeSIWCAuto {
-		if err := validateSIWCAutoProxyInput(input); err != nil {
-			return nil, err
-		}
-		return s.scopedAdminCreateTransaction(ctx, input)
-	}
 	accountExtra, err := normalizeOpenAILongContextBillingExtra(input.Platform, input.Extra)
 	if err != nil {
 		return nil, err
