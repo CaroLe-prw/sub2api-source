@@ -1294,7 +1294,6 @@ type openAIRequestView struct {
 	ReasoningEffortTop      string
 	MetadataUserID          string
 	HasInstructions         bool
-	InstructionsEmpty       bool
 	InstructionsRaw         string
 	StoreIsFalse            bool
 	HasParallelToolCalls    bool
@@ -1320,7 +1319,7 @@ type openAIRequestPatch struct {
 
 func newOpenAIRequestView(body []byte) openAIRequestView {
 	if len(body) == 0 {
-		return openAIRequestView{InstructionsEmpty: true}
+		return openAIRequestView{}
 	}
 
 	const (
@@ -1354,7 +1353,7 @@ func newOpenAIRequestView(body []byte) openAIRequestView {
 			promptCacheOptionsField | inputField
 	)
 
-	view := openAIRequestView{body: body, InstructionsEmpty: true}
+	view := openAIRequestView{body: body}
 	root := parseRawJSONView(body)
 	if !root.IsObject() {
 		return view
@@ -1417,7 +1416,6 @@ func newOpenAIRequestView(body []byte) openAIRequestView {
 			if seen&instructionsField == 0 {
 				view.HasInstructions = true
 				view.InstructionsRaw = value.Raw
-				view.InstructionsEmpty = value.Type != gjson.String || strings.TrimSpace(value.String()) == ""
 				seen |= instructionsField
 			}
 		case "store":

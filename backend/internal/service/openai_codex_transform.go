@@ -100,7 +100,6 @@ type codexTransformResult struct {
 type codexOAuthTransformOptions struct {
 	IsCodexCLI                          bool
 	IsCompact                           bool
-	SkipDefaultInstructions             bool
 	PreserveToolCallIDs                 bool
 	OmitPromotedSystemMessagesFromInput bool
 	// ResponsesLite selects where an injected hosted tool is declared.
@@ -310,19 +309,16 @@ func applyCodexOAuthTransformWithOptions(reqBody map[string]any, opts codexOAuth
 		}
 	}
 
-	if codexUsesCacheableInstructions(normalizedModel) {
-		if applyCodexCacheableInstructions(reqBody, opts) {
+	cacheable := codexUsesCacheableInstructions(normalizedModel)
+	if cacheable {
+		if normalizeCodexSystemRoles(reqBody) {
 			result.Modified = true
 		}
-	} else {
-		// Older models keep their existing instructions contract. Some callers
-		// also retain guidance in input (notably JSON object mode).
-		if extractSystemMessagesFromInput(reqBody, opts.OmitPromotedSystemMessagesFromInput) {
-			result.Modified = true
-		}
-		if !opts.SkipDefaultInstructions && applyInstructions(reqBody, opts.IsCodexCLI) {
-			result.Modified = true
-		}
+	} else if extractSystemMessagesFromInput(reqBody, opts.OmitPromotedSystemMessagesFromInput) {
+		result.Modified = true
+	}
+	if !(opts.IsCompact && cacheable) && ensureCodexOAuthInstructionsField(reqBody) {
+		result.Modified = true
 	}
 	if isCodexSparkModel(normalizedModel) && applyCodexSparkImageUnsupportedInstructions(reqBody) {
 		result.Modified = true
@@ -1440,17 +1436,6 @@ func extractPromptLikeInstructionsFromInput(reqBody map[string]any) string {
 	return strings.Join(texts, "\n\n")
 }
 
-// defaultCodexSynthInstructions 返回合成路径在 instructions 为空时应填入的默认提示词。
-//
-// 按 model 选择真实 Codex CLI 的 base instructions，使合成请求在提示词层面贴近真实 Codex 行为；
-// 若内嵌 prompt 意外为空，回退到最小占位符以保证字段非空。
-func defaultCodexSynthInstructions(model string) string {
-	if instructions := strings.TrimSpace(openai.CodexBaseInstructionsForModel(model)); instructions != "" {
-		return instructions
-	}
-	return "You are a helpful coding assistant."
-}
-
 // ensureCodexReasoningInclude 在请求带 reasoning 时补齐 include:["reasoning.encrypted_content"]。
 //
 // 真实 Codex 在 reasoning 存在时总会请求加密推理内容（ChatGPT/store=false 场景下用于上下文回放）。
@@ -1520,13 +1505,11 @@ func applyCodexClientMetadata(reqBody map[string]any, account *Account) bool {
 	}
 }
 
-// applyInstructions 处理 instructions 字段：仅在 instructions 为空时填充默认值。
-func applyInstructions(reqBody map[string]any, isCodexCLI bool) bool {
-	if !isInstructionsEmpty(reqBody) {
+func ensureCodexOAuthInstructionsField(reqBody map[string]any) bool {
+	if reqBody == nil || reqBody["instructions"] == "" || !isInstructionsEmpty(reqBody) {
 		return false
 	}
-	model, _ := reqBody["model"].(string)
-	reqBody["instructions"] = defaultCodexSynthInstructions(model)
+	reqBody["instructions"] = ""
 	return true
 }
 

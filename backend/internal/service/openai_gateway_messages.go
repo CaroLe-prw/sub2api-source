@@ -244,8 +244,7 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 			return nil, fmt.Errorf("unmarshal for codex transform: %w", err)
 		}
 		codexResult := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
-			SkipDefaultInstructions: true,
-			PreserveToolCallIDs:     true,
+			PreserveToolCallIDs: true,
 		})
 		if codexResult.Error != nil {
 			writeAnthropicError(c, http.StatusBadRequest, "invalid_request_error", codexResult.Error.Error())
@@ -277,7 +276,6 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 		}); err != nil {
 			return nil, err
 		}
-		ensureCodexOAuthInstructionsField(reqBody)
 		if shouldAutoInjectPromptCacheKeyForCompat(upstreamModel) {
 			appendOpenAICompatClaudeCodeTodoGuardToRequestBody(reqBody)
 		}
@@ -544,7 +542,7 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 		if resp.Body != nil {
 			_ = resp.Body.Close()
 		}
-		retryBody, reason, changed, retryErr := normalizeOpenAIResponsesRejectedFieldRetryBody(resp.StatusCode, responsesBody, respBody)
+		retryBody, reason, changed, retryErr := normalizeOpenAIHTTPRejectedFieldRetryBody(account, resp.StatusCode, responsesBody, respBody)
 		if retryErr != nil {
 			return nil, fmt.Errorf("normalize messages rejected Responses field retry body: %w", retryErr)
 		}
@@ -661,19 +659,6 @@ func (s *OpenAIGatewayService) ForwardAsAnthropic(
 
 	stampOpenAIResponsesUpstreamEndpoint(c, result)
 	return result, handleErr
-}
-
-func ensureCodexOAuthInstructionsField(reqBody map[string]any) {
-	if reqBody == nil {
-		return
-	}
-	if value, ok := reqBody["instructions"]; !ok || value == nil {
-		reqBody["instructions"] = ""
-		return
-	}
-	if _, ok := reqBody["instructions"].(string); !ok {
-		reqBody["instructions"] = ""
-	}
 }
 
 // handleAnthropicErrorResponse reads an upstream error and returns it in

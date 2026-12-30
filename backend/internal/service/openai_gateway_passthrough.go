@@ -198,7 +198,7 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthroughAttempt(
 
 	if account != nil && account.UsesOpenAICodexProtocol() {
 		if isOpenAICodexModel(reqModel) && !gjson.GetBytes(body, "instructions").Exists() {
-			nextBody, setErr := sjson.SetBytes(body, "instructions", defaultCodexSynthInstructions(reqModel))
+			nextBody, setErr := sjson.SetBytes(body, "instructions", "")
 			if setErr != nil {
 				return nil, fmt.Errorf("set passthrough codex instructions: %w", setErr)
 			}
@@ -493,9 +493,9 @@ func (s *OpenAIGatewayService) forwardOpenAIPassthroughAttempt(
 			}
 			resp.Body = io.NopCloser(bytes.NewReader(probeBody))
 			clientCanceled := ctx != nil && ctx.Err() != nil
-			if retryBody, reason, changed, retryErr := normalizeOpenAIResponsesRejectedFieldRetryBody(resp.StatusCode, body, probeBody); retryErr != nil {
+			if retryBody, reason, changed, retryErr := normalizeOpenAIHTTPRejectedFieldRetryBody(account, resp.StatusCode, body, probeBody); retryErr != nil {
 				return nil, fmt.Errorf("normalize passthrough rejected Responses field retry body: %w", retryErr)
-			} else if changed && rejectedFieldRetryState.Allow(retryBody) {
+			} else if !clientCanceled && changed && rejectedFieldRetryState.Allow(retryBody) {
 				body = retryBody
 				logger.LegacyPrintf("service.openai_gateway", "[OpenAI] Retrying passthrough request after %s (account: %s)", reason, account.Name)
 				continue

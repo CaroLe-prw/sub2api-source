@@ -69,8 +69,7 @@ func TestApplyCodexOAuthTransform_MessagesBridgePromptCacheKeyIsHeaderOnly(t *te
 	}
 
 	result := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
-		SkipDefaultInstructions: true,
-		PreserveToolCallIDs:     true,
+		PreserveToolCallIDs: true,
 	})
 
 	require.Equal(t, "anthropic-metadata-session-1", result.PromptCacheKey)
@@ -1535,49 +1534,18 @@ func TestApplyCodexOAuthTransform_CodexCLI_PreservesExistingInstructions(t *test
 	_ = result
 }
 
-func TestApplyCodexOAuthTransform_CodexCLI_SuppliesDefaultWhenEmpty(t *testing.T) {
-	// Codex CLI 场景：无 instructions 时补充默认值
-
-	reqBody := map[string]any{
-		"model": "gpt-5.1",
-		// 没有 instructions 字段
+func TestApplyCodexOAuthTransform_EmptyInstructionsStayEmpty(t *testing.T) {
+	for _, model := range []string{"gpt-5.1", "gpt-5.5", "gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-sol", "gpt-6.3-astra"} {
+		for _, cli := range []bool{false, true} {
+			for _, value := range []any{nil, "", "   "} {
+				reqBody := map[string]any{"model": model, "instructions": value, "input": "hi"}
+				result := applyCodexOAuthTransform(reqBody, cli, false)
+				require.NoError(t, result.Error)
+				require.Equal(t, "", reqBody["instructions"], model)
+				require.Len(t, reqBody["input"], 1, model)
+			}
+		}
 	}
-
-	result := applyCodexOAuthTransform(reqBody, true, false) // isCodexCLI=true
-
-	instructions, ok := reqBody["instructions"].(string)
-	require.True(t, ok)
-	require.NotEmpty(t, instructions)
-	require.True(t, result.Modified)
-}
-
-func TestApplyCodexOAuthTransform_GPT55SuppliesModelSpecificInstructions(t *testing.T) {
-	reqBody := map[string]any{
-		"model":        "gpt-5.5",
-		"instructions": "   ",
-	}
-
-	result := applyCodexOAuthTransform(reqBody, true, false)
-
-	instructions, ok := reqBody["instructions"].(string)
-	require.True(t, ok)
-	require.Contains(t, instructions, "You are Codex, a coding agent based on GPT-5")
-	require.NotContains(t, instructions, "You are GPT-5.1 running in the Codex CLI")
-	require.True(t, result.Modified)
-}
-
-func TestApplyCodexOAuthTransform_GPT6AstraSuppliesModelSpecificInstructions(t *testing.T) {
-	reqBody := map[string]any{
-		"model": "gpt-6-astra",
-	}
-
-	result := applyCodexOAuthTransform(reqBody, true, false)
-
-	instructions, ok := reqBody["instructions"].(string)
-	require.True(t, ok)
-	require.True(t, strings.HasPrefix(strings.TrimSpace(instructions), "You are Codex, an agent based on GPT-6."))
-	require.NotContains(t, instructions, "You are Codex, a coding agent based on GPT-5.")
-	require.True(t, result.Modified)
 }
 
 func TestApplyCodexOAuthTransform_NonCodexCLI_PreservesExistingInstructions(t *testing.T) {
@@ -2031,7 +1999,7 @@ func TestApplyCodexOAuthTransform_GPT62And63RewritesSystemToDeveloperInPlace(t *
 		require.Equal(t, "Reusable prefix.", dev["content"])
 	})
 
-	t.Run("user-first without instructions inserts cacheable developer default", func(t *testing.T) {
+	t.Run("user-first without instructions stays user-first", func(t *testing.T) {
 		reqBody := map[string]any{
 			"model": "gpt-6.3-astra",
 			"input": []any{
@@ -2045,10 +2013,7 @@ func TestApplyCodexOAuthTransform_GPT62And63RewritesSystemToDeveloperInPlace(t *
 		require.Equal(t, "", reqBody["instructions"])
 		input, ok := reqBody["input"].([]any)
 		require.True(t, ok)
-		require.Len(t, input, 2)
-		dev, ok := input[0].(map[string]any)
-		require.True(t, ok)
-		require.Equal(t, "developer", dev["role"])
+		require.Equal(t, []any{map[string]any{"role": "user", "content": "Hi"}}, input)
 	})
 }
 

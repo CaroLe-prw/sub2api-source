@@ -58,6 +58,7 @@ func TestOpenAIOAuth429PreservesAccountAcrossRequests(t *testing.T) {
 			}
 			cfg := &config.Config{RunMode: config.RunModeSimple}
 			cfg.Gateway.OpenAIScheduler.PreserveAccountOn429 = true
+			cfg.Gateway.OpenAIScheduler.PreserveAccountOn429Retries = 3
 			cfg.Default.RateMultiplier = 1
 			cfg.Gateway.MaxAccountSwitches = tc.maxSwitches
 			cfg.Gateway.OpenAIFailover.HardBudgetSeconds = tc.hardBudgetSeconds

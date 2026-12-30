@@ -118,7 +118,6 @@ func TestOpenAIRequestViewExpandedFields(t *testing.T) {
 	require.Equal(t, "high", view.ReasoningEffortTop)
 	require.Equal(t, "user_99", view.MetadataUserID)
 	require.True(t, view.HasInstructions)
-	require.False(t, view.InstructionsEmpty)
 	require.Equal(t, `" follow rules "`, view.InstructionsRaw)
 	require.True(t, view.StoreIsFalse)
 	require.True(t, view.HasParallelToolCalls)
@@ -141,14 +140,14 @@ func TestOpenAIRequestViewExpandedFields(t *testing.T) {
 	require.Equal(t, "first", ev.Model)
 	require.True(t, ev.StoreIsFalse)
 	require.True(t, ev.HasInstructions)
-	require.True(t, ev.InstructionsEmpty)
+	require.Equal(t, `"   "`, ev.InstructionsRaw)
 
-	// Non-object root and empty body return safe zero views with InstructionsEmpty=true.
+	// Non-object root and empty body return safe zero views.
 	arrView := newOpenAIRequestView([]byte(`[{"model":"x"}]`))
 	require.Empty(t, arrView.Model)
-	require.True(t, arrView.InstructionsEmpty)
+	require.False(t, arrView.HasInstructions)
 	emptyView := newOpenAIRequestView(nil)
-	require.True(t, emptyView.InstructionsEmpty)
+	require.False(t, emptyView.HasInstructions)
 
 	// Duplicate parent keys: nested lookups follow gjson.GetBytes and continue until child exists.
 	dupParent := []byte(`{

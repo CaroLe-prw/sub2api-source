@@ -1194,3 +1194,46 @@ func TestOpenAIGatewayService_APIKeyRetriesRejectedNestedPromptCacheBreakpoints(
 	require.False(t, gjson.GetBytes(upstream.bodies[1], "input.0.content.0.prompt_cache_breakpoint").Exists())
 	require.False(t, gjson.GetBytes(upstream.bodies[1], "input.0.content.1.prompt_cache_breakpoint").Exists())
 }
+
+func TestCodexEmptyInstructionsRetry(t *testing.T) {
+	for _, passthrough := range []bool{false, true} {
+		account := newOpenAIOAuthNamespaceTestAccount()
+		account.Extra = map[string]any{"openai_passthrough": passthrough, "openai_oauth_responses_websockets_v2_mode": OpenAIWSIngressModeOff}
+		body := []byte(`{"model":"gpt-5.3-codex","stream":false,"input":[{"role":"user","content":"hi"}]}`)
+		upstream := &httpUpstreamRecorder{responses: []*http.Response{
+			newOpenAIRejectedFieldTestResponse(http.StatusBadRequest, `{"detail":"Instructions are required"}`),
+			newOpenAIRejectedFieldTestResponse(http.StatusOK, `{"id":"resp_ok","output":[],"usage":{"input_tokens":1,"output_tokens":1}}`),
+		}}
+		_, err := newOpenAIRejectedFieldTestService(upstream).Forward(context.Background(), newOpenAIRejectedFieldTestContext(body), account, body)
+		require.NoError(t, err)
+		require.Len(t, upstream.bodies, 2)
+		require.Equal(t, `""`, gjson.GetBytes(upstream.bodies[0], "instructions").Raw)
+		require.Equal(t, "You are a helpful assistant.", gjson.GetBytes(upstream.bodies[1], "instructions").String())
+		require.Equal(t, gjson.GetBytes(upstream.bodies[0], "input").Raw, gjson.GetBytes(upstream.bodies[1], "input").Raw)
+	}
+}
+
+func TestCodexInstructionsRetryOnlyForExplicitEmptyRejection(t *testing.T) {
+	account := newOpenAIOAuthNamespaceTestAccount()
+	empty := []byte(`{"instructions":"","input":"hi"}`)
+	rejection := []byte(`{"error":{"param":"instructions","code":"missing_required_parameter"}}`)
+	retry, _, changed, err := normalizeOpenAIHTTPRejectedFieldRetryBody(account, 400, empty, rejection)
+	require.NoError(t, err)
+	require.True(t, changed)
+	for _, tc := range []struct {
+		account        *Account
+		status         int
+		body, response []byte
+	}{
+		{account, 400, retry, rejection},
+		{account, 400, []byte(`{"instructions":"client rule"}`), rejection},
+		{account, 400, empty, []byte(`{"error":{"param":"instructions","message":"Invalid instructions"}}`)},
+		{account, 400, empty, []byte(`{"error":{"param":"input","message":"Instructions are required"}}`)},
+		{account, 500, empty, rejection},
+		{newOpenAIRejectedFieldTestAccount(), 400, empty, rejection},
+	} {
+		_, _, changed, err := normalizeOpenAIHTTPRejectedFieldRetryBody(tc.account, tc.status, tc.body, tc.response)
+		require.NoError(t, err)
+		require.False(t, changed)
+	}
+}

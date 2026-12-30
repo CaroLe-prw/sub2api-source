@@ -3228,8 +3228,7 @@ func createOpenAITestPayload(modelID string, isOAuth bool, prompts ...string) ma
 		payload["store"] = false
 	}
 
-	// Codex and compatible upstreams use the default Codex instructions.
-	payload["instructions"] = openai.DefaultInstructions
+	payload["instructions"] = ""
 
 	return payload
 }

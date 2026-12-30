@@ -132,6 +132,32 @@ func (s *openAIResponsesRejectedFieldRetryState) rememberLocked(body []byte) {
 	s.seenBodyHashes[sha256.Sum256(body)] = struct{}{}
 }
 
+func normalizeOpenAIHTTPRejectedFieldRetryBody(account *Account, statusCode int, body, responseBody []byte) ([]byte, string, bool, error) {
+	if statusCode == http.StatusBadRequest && account.UsesOpenAICodexProtocol() &&
+		codexRequiresNonemptyInstructions(responseBody) && gjson.GetBytes(body, "instructions").Raw == `""` {
+		retryBody, err := sjson.SetBytes(body, "instructions", "You are a helpful assistant.")
+		return retryBody, "empty instructions rejection", err == nil, err
+	}
+	return normalizeOpenAIResponsesRejectedFieldRetryBody(statusCode, body, responseBody)
+}
+
+func codexRequiresNonemptyInstructions(responseBody []byte) bool {
+	param := strings.ToLower(strings.TrimSpace(gjson.GetBytes(responseBody, "error.param").String()))
+	if param != "" && param != "instructions" {
+		return false
+	}
+	if param == "instructions" && extractUpstreamErrorCode(responseBody) == "missing_required_parameter" {
+		return true
+	}
+	message := strings.ToLower(strings.TrimSpace(extractUpstreamErrorMessage(responseBody)))
+	switch strings.TrimSuffix(message, ".") {
+	case "instructions are required", "instructions cannot be empty", "instructions must not be empty",
+		"instructions must be a non-empty string", "missing required parameter: 'instructions'", "missing required parameter: instructions":
+		return true
+	}
+	return false
+}
+
 func normalizeOpenAIResponsesRejectedFieldRetryBody(statusCode int, body, responseBody []byte) ([]byte, string, bool, error) {
 	if statusCode != http.StatusBadRequest || len(body) == 0 || len(responseBody) == 0 {
 		return nil, "", false, nil

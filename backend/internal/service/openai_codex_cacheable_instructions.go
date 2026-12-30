@@ -14,49 +14,14 @@ func codexUsesCacheableInstructions(model string) bool {
 	return openai.GPT62ModelID(model) != "" || openai.GPT63ModelID(model) != ""
 }
 
-func applyCodexCacheableInstructions(reqBody map[string]any, opts codexOAuthTransformOptions) bool {
+func normalizeCodexSystemRoles(reqBody map[string]any) bool {
 	modified := false
-	hasInitialGuidanceOrCompaction := false
-	if input, ok := reqBody["input"].([]any); ok {
-		prefixIndex := codexDeveloperPrefixIndex(input)
-		for index, item := range input {
-			message, ok := item.(map[string]any)
-			if !ok {
-				continue
-			}
-			if message["role"] == "system" {
-				// The internal endpoint requires developer, but keep the content,
-				// position and metadata intact, including mid-conversation updates.
-				message["role"] = "developer"
-				modified = true
-			}
-			// Later developer updates must not make a previously synthesized
-			// prefix disappear on full-history replay. Compacted history already
-			// owns its prefix and must not receive a new default at any position.
-			if (index == prefixIndex && message["role"] == "developer") || message["type"] == "compaction" {
-				hasInitialGuidanceOrCompaction = true
-			}
-		}
-	}
-	if opts.IsCompact {
-		// Do not synthesize a new prefix or instructions during compaction.
-		// Explicit client compact instructions are preserved, not silently lost.
-		return modified
-	}
-
-	previousResponseID, _ := reqBody["previous_response_id"].(string)
-	if !opts.SkipDefaultInstructions && !hasInitialGuidanceOrCompaction &&
-		strings.TrimSpace(previousResponseID) == "" && isInstructionsEmpty(reqBody) {
-		model, _ := reqBody["model"].(string)
-		if prependCodexDeveloperInstructions(reqBody, defaultCodexSynthInstructions(model)) {
+	input, _ := reqBody["input"].([]any)
+	for _, item := range input {
+		if message, ok := item.(map[string]any); ok && message["role"] == "system" {
+			message["role"] = "developer"
 			modified = true
 		}
-	}
-	// Codex OAuth still requires a string field. An empty string avoids adding
-	// a second copy of the reusable prompt while satisfying that wire contract.
-	if _, ok := reqBody["instructions"].(string); !ok {
-		reqBody["instructions"] = ""
-		modified = true
 	}
 	return modified
 }

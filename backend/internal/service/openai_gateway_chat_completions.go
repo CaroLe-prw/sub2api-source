@@ -308,7 +308,6 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 		}
 		isJSONObjectFormat := strings.EqualFold(strings.TrimSpace(gjson.GetBytes(responsesBody, "text.format.type").String()), "json_object")
 		codexResult := applyCodexOAuthTransformWithOptions(reqBody, codexOAuthTransformOptions{
-			SkipDefaultInstructions:             !isResponsesShape,
 			OmitPromotedSystemMessagesFromInput: !isResponsesShape && !isJSONObjectFormat,
 		})
 		if codexResult.Error != nil {
@@ -316,9 +315,6 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 			return nil, codexResult.Error
 		}
 		setCodexToolNameReverse(c, codexResult.ToolNameReverse)
-		if !isResponsesShape {
-			ensureCodexOAuthInstructionsField(reqBody)
-		}
 		if codexResult.NormalizedModel != "" {
 			upstreamModel = codexResult.NormalizedModel
 		}
@@ -633,7 +629,7 @@ func (s *OpenAIGatewayService) sendOpenAIChatResponsesRequest(
 		}
 		if resp.StatusCode == http.StatusBadRequest && rejectedFieldRetryState != nil {
 			errBody, errMsg, complete := s.readOpenAIUpstreamErrorWithCompleteness(resp)
-			retryBody, reason, changed, retryErr := normalizeOpenAIResponsesRejectedFieldRetryBody(resp.StatusCode, body, errBody)
+			retryBody, reason, changed, retryErr := normalizeOpenAIHTTPRejectedFieldRetryBody(account, resp.StatusCode, body, errBody)
 			if retryErr != nil {
 				_ = resp.Body.Close()
 				return nil, openAIUpstreamErrorPreRead{}, fmt.Errorf("normalize chat completions rejected Responses field retry body: %w", retryErr)

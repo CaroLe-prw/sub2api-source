@@ -44,20 +44,20 @@ func TestCodexGPT62StableInstructionsStayInInput(t *testing.T) {
 	}
 }
 
-func TestCodexGPT62DefaultInstructionsAreCacheable(t *testing.T) {
-	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra"} {
+func TestCodexOAuthNoDefaultDeveloperPrompt(t *testing.T) {
+	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.3-astra"} {
 		for _, input := range []any{"hello", []any{map[string]any{"role": "user", "content": "hello"}}} {
 			body := map[string]any{"model": model, "input": input}
 			result := applyCodexOAuthTransform(body, false, false)
 			require.NoError(t, result.Error)
 			require.Equal(t, "", body["instructions"])
 			items := requireCodexInputType[[]any](t, body["input"])
-			require.Len(t, items, 2)
-			require.Equal(t, "developer", requireCodexInputType[map[string]any](t, items[0])["role"])
-			require.Equal(t, defaultCodexSynthInstructions(model), extractTextFromContent(requireCodexInputType[map[string]any](t, items[0])["content"]))
-			require.Equal(t, "hello", requireCodexInputType[map[string]any](t, items[1])["content"])
+			require.Len(t, items, 1)
+			msg := requireCodexInputType[map[string]any](t, items[0])
+			require.Equal(t, "user", msg["role"])
+			require.Equal(t, "hello", msg["content"])
 			applyCodexOAuthTransform(body, false, false)
-			require.Len(t, body["input"], 2, "must not duplicate the synthesized prefix on retry")
+			require.Len(t, body["input"], 1)
 		}
 	}
 }
@@ -159,6 +159,24 @@ func forwardGPT62InstructionsBody(t *testing.T, path string, body []byte, templa
 	return upstream.lastBody
 }
 
+func TestChatToResponsesRelayDoesNotAddCodexPrompt(t *testing.T) {
+	for _, model := range []string{"gpt-6-astra", "gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.3-astra"} {
+		t.Run(model, func(t *testing.T) {
+			probe := []byte(`{"model":"` + model + `","messages":[{"role":"user","content":"Count from 1 to 40, separated by single spaces. Output only the numbers."}],"stream":true,"stream_options":{"include_usage":true},"max_tokens":128,"reasoning_effort":"low"}`)
+			for _, siwc := range []bool{false, true} {
+				relay := newOpenAIRejectedFieldTestAccount()
+				relay.Extra[OpenAISIWCUpstreamKey] = siwc
+				first := forwardGPT62InstructionsBody(t, "/v1/chat/completions", probe, "", relay)
+				final := forwardGPT62InstructionsBody(t, "/v1/responses", first, "", nil)
+				require.Equal(t, `""`, gjson.GetBytes(final, "instructions").Raw)
+				require.Equal(t, int64(1), gjson.GetBytes(final, "input.#").Int())
+				require.Equal(t, "user", gjson.GetBytes(final, "input.0.role").String())
+				require.JSONEq(t, gjson.GetBytes(first, "input").Raw, gjson.GetBytes(final, "input").Raw)
+			}
+		})
+	}
+}
+
 func TestCodexGPT62ResponsesForwardUsesMappedModel(t *testing.T) {
 	for _, model := range []string{"gpt-6.2-sol", "gpt-6.2-astra"} {
 		for _, input := range []string{
@@ -170,9 +188,13 @@ func TestCodexGPT62ResponsesForwardUsesMappedModel(t *testing.T) {
 			body := []byte(`{"model":"public-alias","stream":false,"input":` + input + `}`)
 			upstream := forwardGPT62InstructionsBody(t, "/v1/responses", body, "", account)
 			require.Equal(t, model, gjson.GetBytes(upstream, "model").String())
-			require.Equal(t, "", gjson.GetBytes(upstream, "instructions").String())
-			require.Equal(t, "developer", gjson.GetBytes(upstream, "input.0.role").String())
-			require.Equal(t, int64(2), gjson.GetBytes(upstream, "input.#").Int())
+			require.Equal(t, `""`, gjson.GetBytes(upstream, "instructions").Raw)
+			if gjson.Get(input, "0.role").String() == "system" {
+				require.Equal(t, "developer", gjson.GetBytes(upstream, "input.0.role").String())
+				require.Equal(t, int64(2), gjson.GetBytes(upstream, "input.#").Int())
+			} else {
+				require.JSONEq(t, input, gjson.GetBytes(upstream, "input").Raw)
+			}
 		}
 	}
 }
@@ -206,7 +228,7 @@ func TestCodexGPT62GatePreservesLegacyInstructionBehavior(t *testing.T) {
 	}
 }
 
-func TestCodexGPT62LaterDeveloperUpdateKeepsSynthesizedPrefix(t *testing.T) {
+func TestCodexGPT62LaterDeveloperUpdatePreservesUserPrefix(t *testing.T) {
 	first := map[string]any{"model": "gpt-6.2-sol", "input": []any{
 		map[string]any{"role": "user", "content": "hello"},
 	}}
@@ -219,9 +241,9 @@ func TestCodexGPT62LaterDeveloperUpdateKeepsSynthesizedPrefix(t *testing.T) {
 	}}
 	applyCodexOAuthTransform(next, false, false)
 	items := requireCodexInputType[[]any](t, next["input"])
-	require.Len(t, items, 5)
-	require.Equal(t, requireCodexInputType[[]any](t, first["input"])[:2], items[:2], "new developer updates must not remove the already-synthesized prefix")
-	require.Equal(t, "later update", requireCodexInputType[map[string]any](t, items[3])["content"])
+	require.Len(t, items, 4)
+	require.Equal(t, first["input"], items[:1])
+	require.Equal(t, "later update", requireCodexInputType[map[string]any](t, items[2])["content"])
 }
 
 func TestCodexGPT62MixedTemplateContentIsNotDiscarded(t *testing.T) {

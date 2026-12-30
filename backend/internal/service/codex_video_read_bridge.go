@@ -1411,7 +1411,6 @@ func (s *OpenAIGatewayService) prepareOpenAIVideoTurnPayload(
 	codexResult := applyCodexOAuthTransformWithOptions(decoded, codexOAuthTransformOptions{
 		IsCodexCLI:                          isCodexCLI,
 		IsCompact:                           false,
-		SkipDefaultInstructions:             false,
 		PreserveToolCallIDs:                 true,
 		OmitPromotedSystemMessagesFromInput: omitPromotedSystem,
 		ResponsesLite:                       false,
