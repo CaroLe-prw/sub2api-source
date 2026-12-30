@@ -90,6 +90,7 @@ describe('ChatGPTPlanQuickAddModal', () => {
 
   it('prefills the ChatGPT plan models and sends them as an identity mapping', async () => {
     const wrapper = mountModal()
+    expect(CHATGPT_PLAN_DEFAULT_MODELS).not.toContainEqual(expect.stringMatching(/^gpt-5\.6(?:-|$)/))
     expect(wrapper.get('[data-testid="selected-models"]').text()).toBe(CHATGPT_PLAN_DEFAULT_MODELS.join(','))
 
     const payload = await submit(wrapper)
