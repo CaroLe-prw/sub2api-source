@@ -15,15 +15,15 @@ docker compose ps sub2api
 
 4. 如使用自动更新器，改用新镜像，并为执行拉取的服务配置相同的只读 GHCR 权限。使用定时任务的安装可定期从部署目录运行上面的第一条命令。Compose 单独运行时不会自动轮询。令牌到期前请更换并重新登录。镜像拉取权限与下面的安装包读取权限相互独立。
 
-过渡版 v0.3.21.16 只提供私有安装包，没有对应的镜像。容器请使用镜像升级，避免在运行中替换容器里的可执行文件。
+过渡版 v0.3.21.16 只提供安装包，没有对应的镜像。容器请使用镜像升级，避免在运行中替换容器里的可执行文件。
 
 ## Linux 二进制安装
 
-[安装包](https://github.com/CaroLe-prw/sub2api-source/releases)只对有权限的账号开放。旧程序无法自动切换到私有下载接口，需要用新版安装脚本升级一次。
+[安装包](https://github.com/CaroLe-prw/sub2api-source/releases)和 `checksums.txt` 可公开下载。使用安装脚本或后台自动更新时，仍需按以下步骤配置 GitHub 只读令牌。
 
 1. 在 GitHub 生成细粒度个人访问令牌，只选择 `CaroLe-prw/sub2api-source` 仓库，授予 Contents 只读权限。此权限也允许读取该仓库源码，令牌限可信服务器使用。到期前更换令牌。
 2. 在部署服务器上用 `sudoedit /etc/sub2api-update.env` 写入一行 `UPDATE_GITHUB_TOKEN=令牌值`，不加引号。运行 `sudo chown root:root /etc/sub2api-update.env` 和 `sudo chmod 600 /etc/sub2api-update.env`。不要把真实令牌发在聊天中、写进命令行或提交到 Git。
-3. 从私库下载更新脚本，检查后执行。可以用已经登录且有私库读取权限的 GitHub CLI 下载，或在可信电脑上下载后复制到服务器。需要 Bash 4+、Python 3、curl、tar、sha256sum 和 systemd。以下命令适用于已安装的实例。
+3. 下载并检查更新脚本。可以用已登录的 GitHub CLI 下载，或在可信电脑上下载后复制到服务器。需要 Bash 4+、Python 3、curl、tar、sha256sum 和 systemd。以下命令适用于已安装的实例。
 
 ```sh
 gh api -H "Accept: application/vnd.github.raw+json" "repos/CaroLe-prw/sub2api-source/contents/deploy/install.sh?ref=main" > sub2api-update.sh && sudo bash sub2api-update.sh upgrade
