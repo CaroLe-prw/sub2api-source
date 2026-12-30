@@ -244,24 +244,12 @@ func (s *OpenAIGatewayService) buildSIWCRequest(ctx context.Context, c *gin.Cont
 func (s *OpenAIGatewayService) forwardSIWC(ctx context.Context, c *gin.Context, account *Account, body []byte, start time.Time) (*OpenAIForwardResult, error) {
 	if suffix := openAIResponsesRequestPathSuffix(c); suffix != "" {
 		if suffix == "/compact" {
-			capped, err := capSIWCCompactionEffort(body, gjson.GetBytes(body, "model").String())
-			if err != nil {
-				return nil, err
-			}
-			body = capped
 			return s.forwardSIWCCompact(ctx, c, account, body, start)
 		}
 		return nil, infraerrors.BadRequest("OPENAI_SIWC_UNSUPPORTED_ENDPOINT", "SIWC supports /v1/responses and /v1/responses/compact only")
 	}
 	markSIWCCompactionTrigger(c, body)
 	reqModel := gjson.GetBytes(body, "model").String()
-	if isSIWCCompactionTrigger(c) {
-		capped, err := capSIWCCompactionEffort(body, reqModel)
-		if err != nil {
-			return nil, err
-		}
-		body = capped
-	}
 	mapped := normalizeOpenAIModelForUpstream(account, resolveOpenAIForwardModel(account, reqModel, ""))
 	upstream, err := sjson.SetBytes(body, "model", mapped)
 	if err != nil {
@@ -279,7 +267,7 @@ func (s *OpenAIGatewayService) forwardSIWC(ctx context.Context, c *gin.Context, 
 		return nil, err
 	}
 	SetActualOpenAIUpstreamEndpoint(c, openAIResponsesUpstreamEndpoint)
-	return s.forwardOpenAIPassthrough(ctx, c, account, body, upstream, reqModel, false, extractOpenAIReasoningEffortFromBody(body, reqModel), gjson.GetBytes(body, "stream").Bool(), start)
+	return s.forwardOpenAIPassthrough(ctx, c, account, upstream, body, reqModel, false, extractOpenAIReasoningEffortFromBody(upstream, mapped, reqModel), gjson.GetBytes(body, "stream").Bool(), start)
 }
 
 // OpenAISIWCRequestRejection returns the local, pre-send 4xx rejection raised

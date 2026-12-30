@@ -2,7 +2,6 @@ package service
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -10,40 +9,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
-	"github.com/tidwall/sjson"
 	"go.uber.org/zap"
 )
 
-const (
-	siwcCompactionMaxEffort        = "medium"
-	siwcCompactionTimingContextKey = "siwc_compaction_timing"
-)
-
-func capSIWCCompactionEffort(body []byte, model string) ([]byte, error) {
-	effort := extractOpenAIReasoningEffortFromBody(body, model)
-	if effort == nil {
-		return body, nil
-	}
-	rank, known := reasoningEffortRank(*effort)
-	limit, _ := reasoningEffortRank(siwcCompactionMaxEffort)
-	if !known || rank <= limit {
-		return body, nil
-	}
-	capped, err := sjson.SetBytes(body, "reasoning.effort", siwcCompactionMaxEffort)
-	if err != nil {
-		return nil, fmt.Errorf("cap SIWC compaction reasoning effort: %w", err)
-	}
-	for i, item := range gjson.GetBytes(body, "input").Array() {
-		if item.Get("type").String() != responsesConfigurationUpdate || item.Get("reasoning.effort").String() == "" {
-			continue
-		}
-		capped, err = sjson.SetBytes(capped, fmt.Sprintf("input.%d.reasoning.effort", i), siwcCompactionMaxEffort)
-		if err != nil {
-			return nil, fmt.Errorf("cap SIWC compaction reasoning effort: %w", err)
-		}
-	}
-	return capped, nil
-}
+const siwcCompactionTimingContextKey = "siwc_compaction_timing"
 
 func shouldTimeSIWCCompaction(c *gin.Context) bool {
 	return isSIWCCompactionTrigger(c) || (c != nil && c.GetBool(siwcCompactionTimingContextKey))
@@ -53,6 +22,8 @@ type siwcCompactionTiming struct {
 	compactionMs    int64
 	terminalMs      int64
 	terminalType    string
+	inputTokens     int64
+	cachedTokens    int
 	outputTokens    int64
 	reasoningTokens int64
 }
@@ -70,6 +41,8 @@ func (t siwcCompactionTiming) fields(accountID int64, effort string) []zap.Field
 		zap.Int64("terminal_ms", t.terminalMs),
 		zap.Int64("trailing_ms", trailing),
 		zap.String("terminal_type", t.terminalType),
+		zap.Int64("input_tokens", t.inputTokens),
+		zap.Int("cached_tokens", t.cachedTokens),
 		zap.Int64("output_tokens", t.outputTokens),
 		zap.Int64("reasoning_tokens", t.reasoningTokens),
 	}
@@ -141,6 +114,8 @@ func (b *siwcCompactionTimingBody) observeLine() {
 		b.timing.terminalMs = time.Since(b.start).Milliseconds()
 		b.timing.terminalType = strings.TrimPrefix(eventType, "response.")
 		usage := gjson.GetBytes(data, "response.usage")
+		b.timing.inputTokens = usage.Get("input_tokens").Int()
+		b.timing.cachedTokens = openAICacheReadTokensFromUsage(usage)
 		b.timing.outputTokens = usage.Get("output_tokens").Int()
 		b.timing.reasoningTokens = usage.Get("output_tokens_details.reasoning_tokens").Int()
 		b.finish()

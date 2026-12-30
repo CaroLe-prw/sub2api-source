@@ -97,6 +97,10 @@ func (s *OpenAIGatewayService) Forward(ctx context.Context, c *gin.Context, acco
 		return s.forwardSIWC(ctx, c, account, body, startTime)
 	}
 
+	if account.UsesSIWCProtocolRewrite() && openAIResponsesRequestPathSuffix(c) == "/compact" && !shouldForwardOpenAIResponsesViaRawChatCompletions(account) {
+		return s.forwardSIWCCompact(ctx, c, account, body, startTime)
+	}
+
 	normalizedBody, normalized, err := normalizeOpenAICodexCompactReasoningEffortForAccount(c, account, body)
 	if err != nil {
 		return nil, err

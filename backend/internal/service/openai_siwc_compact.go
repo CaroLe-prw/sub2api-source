@@ -229,7 +229,7 @@ func retainedSIWCCompactUserMessages(req map[string]any) []any {
 
 func (s *OpenAIGatewayService) runSIWCCompactInner(ctx context.Context, c *gin.Context, account *Account, body []byte, start time.Time) (*OpenAIForwardResult, *siwcCaptureWriter, error) {
 	origPath := c.Request.URL.Path
-	c.Request.URL.Path = strings.TrimSuffix(strings.TrimRight(origPath, "/"), "/compact")
+	c.Request.URL.Path = strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(origPath), "/"), "/compact")
 	origWriter := c.Writer
 	capture := &siwcCaptureWriter{ResponseWriter: origWriter, header: make(http.Header)}
 	c.Writer = capture
@@ -239,6 +239,10 @@ func (s *OpenAIGatewayService) runSIWCCompactInner(ctx context.Context, c *gin.C
 		c.Writer = origWriter
 		c.Request.URL.Path = origPath
 	}()
+	if account.UsesSIWCProtocolRewrite() {
+		result, err := s.Forward(ctx, c, account, body)
+		return result, capture, err
+	}
 	result, err := s.forwardSIWC(ctx, c, account, body, start)
 	return result, capture, err
 }
@@ -273,6 +277,12 @@ func (s *OpenAIGatewayService) forwardSIWCCompact(ctx context.Context, c *gin.Co
 	var req map[string]any
 	if json.Unmarshal(body, &req) != nil || req == nil {
 		return nil, badSIWCCompactRequest()
+	}
+
+	if _, exists := req["prompt_cache_key"]; !exists {
+		if key := c.GetString(openAICompactSessionSeedKey); key != "" {
+			req["prompt_cache_key"] = key
+		}
 	}
 
 	// 1) Native: server-side compaction -> encrypted compaction item.
