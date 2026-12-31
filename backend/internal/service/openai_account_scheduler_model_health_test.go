@@ -104,7 +104,7 @@ func TestOpenAIAccountScheduler_StickyHealthIsModelScoped(t *testing.T) {
 				var decision OpenAIAccountScheduleDecision
 				var err error
 				if mode == "weighted_fallback" {
-					selection, err = scheduler.tryFallbackToWeightedSticky(context.Background(), req)
+					selection, err = scheduler.tryFallbackToWeightedSticky(context.Background(), &req)
 				} else {
 					selection, decision, err = scheduler.Select(context.Background(), req)
 				}

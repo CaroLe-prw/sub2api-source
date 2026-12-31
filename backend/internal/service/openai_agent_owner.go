@@ -244,7 +244,7 @@ func (s *OpenAIGatewayService) recordOpenAIAgentOwnerDigests(c *gin.Context, gro
 	ctx := c.Request.Context()
 	digests := append([]string(nil), produced...)
 	if len(consumed) > 0 {
-		invalid := s.sessionInvalidEncryptedContentDigests(getOpenAIGroupIDFromContext(c), s.openAIWSLineageSessionHashFromContext(c, sessionBody))
+		invalid := s.invalidEncryptedContentDigestsForAccount(getOpenAIGroupIDFromContext(c), s.openAIWSLineageSessionHashFromContext(c, sessionBody), apiKeyID, account.ID)
 		for _, digest := range consumed {
 			if _, stale := invalid[digest]; !stale {
 				digests = append(digests, digest)

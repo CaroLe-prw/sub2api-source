@@ -70,7 +70,7 @@ func TestDegradeEncryptedAgentPayloadMarksLineage(t *testing.T) {
 	require.False(t, HasEncryptedAgentMessage(got))
 	require.NotContains(t, string(got), "cipher")
 
-	invalid := svc.sessionInvalidEncryptedContentDigests(getOpenAIGroupIDFromContext(c), svc.GenerateSessionHash(c, payload))
+	invalid := svc.invalidEncryptedContentDigestsForAccount(getOpenAIGroupIDFromContext(c), svc.GenerateSessionHash(c, payload), getAPIKeyIDFromContext(c), 7)
 	require.Contains(t, invalid, openAIEncryptedContentDigest("agent-cipher-1"))
 	require.Contains(t, invalid, openAIEncryptedContentDigest("reasoning-cipher"))
 
@@ -119,7 +119,7 @@ func TestNormalizeRejectedBodyWithAgentFallbackStripsOnlyAgentCipher(t *testing.
 	require.Contains(t, string(got), "reasoning-cipher")
 	require.Contains(t, string(got), "all done")
 
-	invalid := svc.sessionInvalidEncryptedContentDigests(getOpenAIGroupIDFromContext(c), svc.GenerateSessionHash(c, payload))
+	invalid := svc.invalidEncryptedContentDigestsForAccount(getOpenAIGroupIDFromContext(c), svc.GenerateSessionHash(c, payload), getAPIKeyIDFromContext(c), 9)
 	require.Contains(t, invalid, openAIEncryptedContentDigest("agent-cipher-2"))
 	require.NotContains(t, invalid, openAIEncryptedContentDigest("reasoning-cipher"))
 }

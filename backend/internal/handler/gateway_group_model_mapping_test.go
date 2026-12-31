@@ -3,6 +3,7 @@
 package handler
 
 import (
+	"compress/gzip"
 	"context"
 	"io"
 	"net/http"
@@ -21,6 +22,18 @@ import (
 	"github.com/tidwall/gjson"
 )
 
+func readGroupMappingBody(req *http.Request) ([]byte, error) {
+	if req.Header.Get("Content-Encoding") != "gzip" {
+		return io.ReadAll(req.Body)
+	}
+	reader, err := gzip.NewReader(req.Body)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	return io.ReadAll(reader)
+}
+
 type gatewayGroupMappingUpstream struct {
 	platform string
 	model    string
@@ -29,7 +42,7 @@ type gatewayGroupMappingUpstream struct {
 }
 
 func (u *gatewayGroupMappingUpstream) Do(req *http.Request, _ string, _ int64, _ int) (*http.Response, error) {
-	body, err := io.ReadAll(req.Body)
+	body, err := readGroupMappingBody(req)
 	if err != nil {
 		return nil, err
 	}

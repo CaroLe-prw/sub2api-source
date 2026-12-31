@@ -31,9 +31,9 @@ func (s *OpenAIGatewayService) degradeOpenAIEncryptedPayloadDigests(c *gin.Conte
 	}
 	groupID := getOpenAIGroupIDFromContext(c)
 	sessionHash := s.openAIWSLineageSessionHashFromContext(c, payload)
-	s.markOpenAIWSInvalidEncryptedContentLineage(groupID, sessionHash, digests)
+	s.markOpenAIWSInvalidEncryptedContentLineageForAccount(groupID, sessionHash, getAPIKeyIDFromContext(c), accountID, digests, false)
 	if scope, _ := resolveOpenAIWSExecutionScope(c, payload, getAPIKeyIDFromContext(c)); scope != "" && scope != sessionHash {
-		s.markOpenAIWSInvalidEncryptedContentLineage(groupID, scope, digests)
+		s.markOpenAIWSInvalidEncryptedContentLineageForAccount(groupID, scope, getAPIKeyIDFromContext(c), accountID, digests, false)
 	}
 	logOpenAIWSModeInfo("encrypted_agent_fallback_degrade account_id=%d digests=%d stripped_items=%d", accountID, len(digests), count)
 	return stripped, count, nil
@@ -63,6 +63,13 @@ func openAIRejectionIsInvalidEncryptedContent(responseBody []byte) bool {
 		code = strings.TrimSpace(gjson.GetBytes(responseBody, "response.error.code").String())
 	}
 	return strings.EqualFold(code, "invalid_encrypted_content")
+}
+
+func (s *OpenAIGatewayService) invalidEncryptedDigestsForRetry(payload []byte, message string) ([]string, bool) {
+	if s.OpenAIEncryptedAgentFallbackEnabled() && HasEncryptedAgentMessage(payload) && len(extractOpenAIInvalidEncryptedItemIDs(message)) == 0 {
+		return s.collectOpenAIInvalidEncryptedDigestsRaw(payload), false
+	}
+	return collectOpenAIEncryptedContentDigestsForErrorRaw(payload, message)
 }
 
 func (s *OpenAIGatewayService) collectOpenAIInvalidEncryptedDigestsRaw(payload []byte) []string {

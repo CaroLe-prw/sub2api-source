@@ -133,7 +133,7 @@ func TestReadOpenAICompatBufferedTerminal_EmptyTerminalOutputGainsHostedItems(t 
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
 	account := &Account{ID: 1, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Concurrency: 1}
 
-	response, _, acc, _, _, _, err := (&OpenAIGatewayService{}).readOpenAICompatBufferedTerminalWithFirstOutput(
+	response, _, acc, _, _, _, _, err := (&OpenAIGatewayService{}).readOpenAICompatBufferedTerminalWithFirstOutput(
 		bufferedHostedItemsSSEResponse(bufferedHostedItemsSSE), c, "openai chat buffered", "req-1", account, time.Time{}, nil)
 	require.NoError(t, err)
 	require.NotNil(t, response)
@@ -161,7 +161,7 @@ func TestReadOpenAICompatBufferedTerminal_HostedItemsWithoutOutputIndexKeepArriv
 		bufferedHostedItemsCompleted,
 	)
 
-	response, _, _, _, _, _, err := (&OpenAIGatewayService{}).readOpenAICompatBufferedTerminalWithFirstOutput(
+	response, _, _, _, _, _, _, err := (&OpenAIGatewayService{}).readOpenAICompatBufferedTerminalWithFirstOutput(
 		bufferedHostedItemsSSEResponse(sse), c, "openai chat buffered", "req-1", account, time.Time{}, nil)
 	require.NoError(t, err)
 
@@ -353,7 +353,7 @@ func readBufferedOutputItems(t *testing.T, sse string) []string {
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
 	account := &Account{ID: 1, Platform: PlatformOpenAI, Type: AccountTypeOAuth, Concurrency: 1}
-	response, _, _, _, _, _, err := (&OpenAIGatewayService{}).readOpenAICompatBufferedTerminalWithFirstOutput(
+	response, _, _, _, _, _, _, err := (&OpenAIGatewayService{}).readOpenAICompatBufferedTerminalWithFirstOutput(
 		bufferedHostedItemsSSEResponse(sse), c, "openai chat buffered", "req-1", account, time.Time{}, nil)
 	require.NoError(t, err)
 	require.NotNil(t, response)

@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log/slog"
-	"math"
 	"strings"
 	"sync"
 	"time"
@@ -319,7 +318,7 @@ func paymentVerificationOutcome(order *dbent.PaymentOrder, resp *payment.QueryOr
 	if !isValidProviderAmount(resp.Amount) || !isValidProviderAmount(order.PayAmount) {
 		return PaymentVerificationQueryError, "支付金额数据无效，需人工核实"
 	}
-	if math.Abs(resp.Amount-order.PayAmount) > paymentAmountToleranceForCurrency(PaymentOrderCurrency(order)) {
+	if paymentAmountDiffExceedsTolerance(resp.Amount, order.PayAmount, PaymentOrderCurrency(order)) {
 		return PaymentVerificationAmountMismatch, "支付平台已付金额与本地订单应付金额不一致"
 	}
 	local, upstream := strings.TrimSpace(order.PaymentTradeNo), strings.TrimSpace(resp.TradeNo)

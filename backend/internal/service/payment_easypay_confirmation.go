@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -44,7 +43,7 @@ func (s *PaymentService) confirmEasyPayUpstream(ctx context.Context, order *dben
 	if resp == nil || resp.Status != payment.ProviderStatusPaid {
 		return nil, fmt.Errorf("easypay upstream has not confirmed payment")
 	}
-	if !isValidProviderAmount(resp.Amount) || math.Abs(resp.Amount-order.PayAmount) > paymentAmountToleranceForCurrency(PaymentOrderCurrency(order)) {
+	if !isValidProviderAmount(resp.Amount) || paymentAmountDiffExceedsTolerance(resp.Amount, order.PayAmount, PaymentOrderCurrency(order)) {
 		return nil, fmt.Errorf("easypay confirmation amount mismatch")
 	}
 	if err := validateProviderNotificationMetadata(order, payment.TypeEasyPay, resp.Metadata); err != nil {

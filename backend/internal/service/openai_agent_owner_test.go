@@ -101,7 +101,7 @@ func TestOpenAIAgentOwnerRecordSkipsInvalidatedCipher(t *testing.T) {
 	groupID := int64(0)
 	c := agentOwnerContext()
 	body := agentMessageBody("cipher-stale")
-	svc.markOpenAIWSInvalidEncryptedContentLineage(0, svc.GenerateSessionHash(c, body), []string{openAIEncryptedContentDigest("cipher-stale")})
+	svc.markOpenAIWSInvalidEncryptedContentLineageForAccount(0, svc.GenerateSessionHash(c, body), 9, 3, []string{openAIEncryptedContentDigest("cipher-stale")}, false)
 	require.Zero(t, svc.RecordOpenAIAgentOwners(c, &groupID, 9, agentOwnerAccount(3, "ws"), body))
 }
 
@@ -191,7 +191,7 @@ func TestOpenAIAgentOwnerTurnRecording(t *testing.T) {
 	groupID := int64(5)
 	c := agentOwnerContext()
 	c.Set(openAIWSIngressSessionHashContextKey, "ws-session")
-	svc.markOpenAIWSInvalidEncryptedContentLineage(0, "ws-session", []string{openAIEncryptedContentDigest("stale")})
+	svc.markOpenAIWSInvalidEncryptedContentLineageForAccount(0, "ws-session", 9, 8, []string{openAIEncryptedContentDigest("stale")}, false)
 
 	consumed := OpenAIAgentMessageDigests(agentMessageBody("live", "stale"))
 	produced := []string{openAIEncryptedContentDigest("produced")}

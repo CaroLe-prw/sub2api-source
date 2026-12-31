@@ -1575,7 +1575,7 @@ func TestTryFallbackToWeightedSticky_BusyAccountEscapes(t *testing.T) {
 		stats:   newOpenAIAccountRuntimeStats(),
 	}
 
-	selection, err := scheduler.tryFallbackToWeightedSticky(context.Background(), OpenAIAccountScheduleRequest{
+	selection, err := scheduler.tryFallbackToWeightedSticky(context.Background(), &OpenAIAccountScheduleRequest{
 		Platform:          PlatformOpenAI,
 		StickyWeighted:    true,
 		StickyAccountID:   account.ID,

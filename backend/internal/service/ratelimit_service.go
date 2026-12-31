@@ -1378,6 +1378,12 @@ func (s *RateLimitService) handle429(ctx context.Context, account *Account, head
 		}
 
 		// 其他平台：没有重置时间，使用可配置的秒级默认回避，避免误伤长时间不可调度。
+		if account.Platform == PlatformOpenAI && isOpenAIUsageLimitReachedError(responseBody) {
+			modelLimited := account.Type == AccountTypeAPIKey && openAIStreamFailedEventErrorCode(responseBody) == "rate_limit_exceeded"
+			if !modelLimited {
+				ctx = context.WithValue(ctx, tempUnschedulableModelContextKey{}, "")
+			}
+		}
 		s.apply429FallbackRateLimit(ctx, account, "no_reset_time")
 		return
 	}
@@ -1423,7 +1429,12 @@ func (s *RateLimitService) apply429FallbackRateLimit(ctx context.Context, accoun
 		return
 	}
 	s.notifyAccountSchedulingBlocked(account, resetAt, "429_fallback")
-	if err := s.accountRepo.SetRateLimited(ctx, account.ID, resetAt); err != nil {
+	// 兜底时长只是猜测，不得缩短并发请求已写入的明确重置时间。
+	setRateLimited := s.accountRepo.SetRateLimited
+	if extender, ok := s.accountRepo.(ollamaCloudUsageRateLimitExtender); ok {
+		setRateLimited = extender.SetRateLimitedIfLater
+	}
+	if err := setRateLimited(ctx, account.ID, resetAt); err != nil {
 		slog.Warn("rate_limit_set_failed", "account_id", account.ID, "error", err)
 	}
 }
@@ -2546,6 +2557,13 @@ func (s *RateLimitService) HandleOpenAICodexSparkRateLimit(ctx context.Context, 
 		}
 		reset := now.Add(cooldown)
 		resetAt = &reset
+		// 兜底时长不得缩短已写入的模型冷却；account 是选号时的快照，需读取最新状态。
+		latest, err := s.accountRepo.GetByID(ctx, account.ID)
+		if err != nil {
+			slog.Warn("openai_codex_spark_model_rate_limit_load_failed", "account_id", account.ID, "model", modelKey, "error", err)
+		} else if current := latest.modelRateLimitResetAt(modelKey); current != nil && current.After(reset) {
+			return true
+		}
 	}
 	if err := s.accountRepo.SetModelRateLimit(ctx, account.ID, modelKey, *resetAt, openAICodexSparkRateLimitReason); err != nil {
 		slog.Warn("openai_codex_spark_model_rate_limit_set_failed", "account_id", account.ID, "model", modelKey, "error", err)

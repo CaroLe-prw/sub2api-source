@@ -28,7 +28,7 @@ type gatewayGroupMappingFallbackUpstream struct {
 func (u *gatewayGroupMappingFallbackUpstream) Do(req *http.Request, proxy string, accountID int64, concurrency int) (*http.Response, error) {
 	if accountID == 931 {
 		var err error
-		u.firstBody, err = io.ReadAll(req.Body)
+		u.firstBody, err = readGroupMappingBody(req)
 		if err != nil {
 			return nil, err
 		}
